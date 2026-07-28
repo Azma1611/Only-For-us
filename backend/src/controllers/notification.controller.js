@@ -1,4 +1,4 @@
-import Notification from '../models/Notification.js';
+import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 
 /**
@@ -6,7 +6,10 @@ import { sendSuccess, sendError } from '../utils/response.js';
  */
 export const getNotifications = async (req, res, next) => {
   try {
-    const notifications = await Notification.find({ user: req.user._id }).sort({ createdAt: -1 });
+    const notifications = await prisma.notification.findMany({
+      where: { userId: req.user.id },
+      orderBy: { createdAt: 'desc' }
+    });
     return sendSuccess(res, 'Notifications fetched successfully.', { notifications });
   } catch (error) {
     next(error);
@@ -19,18 +22,22 @@ export const getNotifications = async (req, res, next) => {
 export const markAsRead = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const notification = await Notification.findById(id);
+    let notification = await prisma.notification.findUnique({
+      where: { id }
+    });
 
     if (!notification) {
       return sendError(res, 'Notification not found.', 404);
     }
 
-    if (notification.user.toString() !== req.user._id.toString()) {
+    if (notification.userId !== req.user.id) {
       return sendError(res, 'You are not authorized to update this notification.', 403);
     }
 
-    notification.read = true;
-    await notification.save();
+    notification = await prisma.notification.update({
+      where: { id },
+      data: { read: true }
+    });
 
     return sendSuccess(res, 'Notification marked as read.', { notification });
   } catch (error) {
@@ -43,10 +50,10 @@ export const markAsRead = async (req, res, next) => {
  */
 export const markAllAsRead = async (req, res, next) => {
   try {
-    await Notification.updateMany(
-      { user: req.user._id, read: false },
-      { $set: { read: true } }
-    );
+    await prisma.notification.updateMany({
+      where: { userId: req.user.id, read: false },
+      data: { read: true }
+    });
     return sendSuccess(res, 'All notifications marked as read.');
   } catch (error) {
     next(error);
@@ -59,17 +66,21 @@ export const markAllAsRead = async (req, res, next) => {
 export const deleteNotification = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const notification = await Notification.findById(id);
+    const notification = await prisma.notification.findUnique({
+      where: { id }
+    });
 
     if (!notification) {
       return sendError(res, 'Notification not found.', 404);
     }
 
-    if (notification.user.toString() !== req.user._id.toString()) {
+    if (notification.userId !== req.user.id) {
       return sendError(res, 'You are not authorized to delete this notification.', 403);
     }
 
-    await Notification.deleteOne({ _id: id });
+    await prisma.notification.delete({
+      where: { id }
+    });
     return sendSuccess(res, 'Notification deleted successfully.');
   } catch (error) {
     next(error);
@@ -86,12 +97,15 @@ export const createNotification = async (req, res, next) => {
       return sendError(res, 'Title and message fields are required.', 400);
     }
 
-    const notification = await Notification.create({
-      user: req.user._id,
-      title,
-      message,
-      type: type || 'general',
-      read: false,
+    const notification = await prisma.notification.create({
+      data: {
+        userId: req.user.id,
+        relationshipId: req.user.relationshipId,
+        title,
+        message,
+        type: type || 'general',
+        read: false,
+      }
     });
 
     return sendSuccess(res, 'Notification created successfully.', { notification }, 201);
@@ -99,4 +113,3 @@ export const createNotification = async (req, res, next) => {
     next(error);
   }
 };
-

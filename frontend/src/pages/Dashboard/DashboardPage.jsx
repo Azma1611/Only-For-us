@@ -29,6 +29,7 @@ import useFinanceStore from '@/store/financeStore';
 import useMemoriesStore from '@/store/memoriesStore';
 import useMediaStore from '@/store/mediaStore';
 
+
 export default function DashboardPage() {
   const { user, updateUser } = useAuthStore();
   const { addToast } = useUIStore();
@@ -46,6 +47,7 @@ export default function DashboardPage() {
   const { summary, fetchAll: fetchFinanceData } = useFinanceStore();
   const { memories, fetchMemories } = useMemoriesStore();
   const { fetchMedia, pagination: mediaPagination } = useMediaStore();
+
 
   useEffect(() => {
     if (paired) {
@@ -331,7 +333,7 @@ export default function DashboardPage() {
                 {/* Column 1: Invite Partner */}
                 <Card hover={false} className="p-6 md:p-8 flex flex-col justify-between border border-[var(--border-color)]">
                   <div className="space-y-4">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--color-primary-50)] dark:bg-pink-950/30 flex items-center justify-center text-[var(--color-primary)]">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--color-primary-50)] flex items-center justify-center text-[var(--color-primary)]">
                       <UserPlus className="w-5 h-5" />
                     </div>
                     <h3 className="font-display font-bold text-xl text-[var(--text-primary)]">
@@ -390,8 +392,8 @@ export default function DashboardPage() {
 
                         <div className="flex items-center justify-center gap-2 mt-2 text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border-color)]/50">
                           <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--color-primary-light)] opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--color-primary)]"></span>
                           </span>
                           Waiting for partner to connect...
                         </div>
@@ -412,7 +414,7 @@ export default function DashboardPage() {
                 {/* Column 2: Enter Partner's Code */}
                 <Card hover={false} className="p-6 md:p-8 flex flex-col justify-between border border-[var(--border-color)]">
                   <div className="space-y-4">
-                    <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950/30 flex items-center justify-center text-violet-500">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--color-primary-50)] flex items-center justify-center text-[var(--color-primary)]">
                       <Link2 className="w-5 h-5" />
                     </div>
                     <h3 className="font-display font-bold text-xl text-[var(--text-primary)]">
@@ -451,318 +453,166 @@ export default function DashboardPage() {
             /* ===================================================================
                ACTIVE PAIRED DASHBOARD STATE
                =================================================================== */
-            <motion.div
-              key="paired-dashboard"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              className="space-y-8"
-            >
-              {/* Visual Pairing Top Header */}
-              <div className="relative glass-card p-6 md:p-8 overflow-hidden rounded-2xl border border-[var(--border-color)]">
-                <div className="absolute inset-0 opacity-10 pointer-events-none"
-                  style={{
-                    backgroundImage: `radial-gradient(circle at 50% 50%, rgba(255,77,136,0.3) 0%, transparent 80%)`
-                  }}
-                />
-                
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
-                  {/* Left - Users pairing animation */}
-                  <div className="flex items-center gap-4">
-                    <div className="flex -space-x-4 relative">
-                      <div className="relative z-10 ring-4 ring-[var(--bg-secondary)] rounded-full">
-                        <Avatar name={user?.name || 'User'} src={user?.avatar} size="lg" className="shadow-lg border-2 border-white/10" />
-                      </div>
-                      <div className="relative z-25 ring-4 ring-[var(--bg-secondary)] rounded-full">
-                        <Avatar name={partner?.name || 'Partner'} src={partner?.avatar} size="lg" className="shadow-lg border-2 border-white/10" />
-                      </div>
-                      <motion.div 
-                        className="absolute -top-2 left-1/2 -translate-x-1/2 z-30 bg-white dark:bg-slate-900 shadow-md p-1 rounded-full text-xs"
-                        animate={{ scale: [1, 1.2, 1] }}
-                        transition={{ duration: 1.5, repeat: Infinity }}
-                      >
-                        💕
-                      </motion.div>
-                    </div>
+            (() => {
 
-                    <div className="text-center md:text-left space-y-1">
-                      <h1 className="font-display font-extrabold text-2xl md:text-3xl tracking-tight text-[var(--text-primary)]">
-                        Welcome back, {user?.name}!
+              const hour = new Date().getHours();
+              let greeting = 'Good Morning';
+              if (hour >= 12 && hour < 17) greeting = 'Good Afternoon';
+              else if (hour >= 17) greeting = 'Good Evening';
+
+              const nextEvent = events.filter(e => new Date(e.startDate) >= new Date()).sort((a,b) => new Date(a.startDate) - new Date(b.startDate))[0];
+              const latestMemory = memories.length > 0 ? memories[0] : null;
+
+              return (
+                <motion.div
+                  key="paired-dashboard"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  className="space-y-10 px-2 lg:px-4 pb-12"
+                >
+                  {/* Hero Section */}
+                  <div className="relative glass-card overflow-hidden p-8 lg:p-14 border-0 shadow-2xl mood-transition">
+                    <div className="absolute inset-0 opacity-15 bg-gradient-to-br from-[var(--color-primary)] to-transparent pointer-events-none" />
+                    <div className="relative z-10 flex flex-col items-center text-center space-y-8">
+                      <h1 className="font-display font-extrabold text-4xl md:text-5xl lg:text-6xl tracking-tight text-[var(--text-primary)]">
+                        {greeting}, {user?.name} ❤️
                       </h1>
-                      <p className="text-xs text-[var(--text-secondary)] font-medium flex items-center justify-center md:justify-start gap-1">
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-                        Connected with <strong className="text-[var(--text-primary)]">{partner?.name}</strong> since {getPairedDateFormatted()}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Right - Days indicator */}
-                  <div className="bg-[var(--color-primary-50)] dark:bg-pink-950/20 px-5 py-3 rounded-2xl border border-[var(--color-primary-100)] dark:border-pink-900/30 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white text-sm shadow-md animate-pulse">
-                      ❤
-                    </div>
-                    <div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Love Counter</div>
-                      <div className="text-lg font-bold text-[var(--text-primary)]">Day {getDaysTogether()} Together</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Grid Dashboard Widgets */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                {/* 1. Partner Profile Card */}
-                <Card hover={false} className="p-6 space-y-4 border border-[var(--border-color)]">
-                  <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
-                    <h4 className="font-display font-bold text-base text-[var(--text-primary)] flex items-center gap-2">
-                      <Heart className="w-4.5 h-4.5 text-[var(--color-primary)]" />
-                      Partner Status
-                    </h4>
-                    <Badge variant="primary" size="sm">Active</Badge>
-                  </div>
-
-                  <div className="flex items-center gap-3 py-2">
-                    <Avatar name={partner?.name || 'Partner'} src={partner?.avatar} size="md" />
-                    <div>
-                      <div className="text-base font-bold text-[var(--text-primary)]">{partner?.name}</div>
-                      <div className="text-xs text-[var(--text-tertiary)]">{partner?.email}</div>
-                    </div>
-                  </div>
-
-                  <div className="bg-[var(--bg-tertiary)] p-3 rounded-xl text-xs text-[var(--text-secondary)] leading-relaxed border border-[var(--border-color)]">
-                    <span className="flex items-center gap-1.5 text-emerald-500 font-medium">
-                      ✓ Connected • anniversary {getAnniversaryFormatted()}
-                    </span>
-                  </div>
-                </Card>
-
-                          {/* 2. Quick Stats Grid */}
-                <div className="md:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-4">
-                  {/* Vacation Plans */}
-                  <Link 
-                    to="/planner"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-pink-50 dark:bg-pink-950/20 text-pink-500 flex items-center justify-center font-bold">
-                      ✈️
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">{travelPlans.length}</div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Vacation Plans</div>
-                    </div>
-                  </Link>
-
-                  {/* Pending Tasks */}
-                  <Link 
-                    to="/planner"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 text-emerald-500 flex items-center justify-center font-bold">
-                      🎯
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        {tasks.filter(t => !t.completed).length}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Pending Tasks</div>
-                    </div>
-                  </Link>
-
-                  {/* Shopping List */}
-                  <Link 
-                    to="/planner"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/20 text-amber-500 flex items-center justify-center font-bold">
-                      🛒
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        ${shoppingItems.reduce((acc, i) => acc + (i.price * i.quantity), 0).toFixed(2)}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Shopping Est.</div>
-                    </div>
-                  </Link>
-
-                  {/* Finance Balance */}
-                  <Link 
-                    to="/finance"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 text-indigo-500 flex items-center justify-center font-bold">
-                      💳
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        ${summary?.monthly?.savings !== undefined ? summary.monthly.savings.toLocaleString() : '0.00'}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Net Savings</div>
-                    </div>
-                  </Link>
-
-                  {/* Memories Count */}
-                  <Link 
-                    to="/memories"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-pink-50 dark:bg-pink-950/20 text-pink-500 flex items-center justify-center font-bold">
-                      📸
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        {memories.length}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Memories Saved</div>
-                    </div>
-                  </Link>
-
-                  {/* Shared Media Tile */}
-                  <Link 
-                    to="/media"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 text-indigo-500 flex items-center justify-center font-bold">
-                      🖼️
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        {mediaPagination?.total || 0}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Shared Media</div>
-                    </div>
-                  </Link>
-
-                  {/* Ecosystem Tile */}
-                  <Link 
-                    to="/ecosystem"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/20 text-indigo-500 flex items-center justify-center font-bold">
-                      🎯
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        Life
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Productivity Hub</div>
-                    </div>
-                  </Link>
-
-                  {/* AI Assistant Tile */}
-                  <Link 
-                    to="/ai"
-                    className="p-4 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl space-y-2 flex flex-col justify-between shadow-sm cursor-pointer hover:translate-y-[-4px] transition-transform col-span-2 sm:col-span-1"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/20 text-purple-500 flex items-center justify-center font-bold">
-                      ✨
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-[var(--text-primary)]">
-                        AI
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Smart Assistant</div>
-                    </div>
-                  </Link>
-                </div>
-
-              </div>
-
-              {/* 3. Detailed Modules Placeholders */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* Live Chat Drawer Box */}
-                <Card hover={false} className="p-6 space-y-4 border border-[var(--border-color)] flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-base text-[var(--text-primary)] flex items-center justify-between border-b border-[var(--border-color)] pb-3">
-                      <span className="flex items-center gap-2">💬 Live Chat Room</span>
-                      {partner && (
-                        <span className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
-                          <span className={`w-2 h-2 rounded-full ${partnerOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                          {partnerOnline ? 'Online' : 'Offline'}
+                      
+                      <div className="flex flex-wrap items-center justify-center gap-4 text-sm font-semibold text-[var(--text-secondary)]">
+                        <span className="px-5 py-2.5 rounded-full bg-[var(--bg-elevated)]/60 backdrop-blur-md border border-[var(--glass-border)] shadow-sm">
+                          Together for {getDaysTogether()} days
                         </span>
-                      )}
-                    </h4>
-                    
-                    <div className="mt-4 p-4 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-color)] min-h-[90px] flex flex-col justify-center">
-                      {lastMessage ? (
-                        <div className="space-y-1">
-                          <p className="text-xs font-bold text-[var(--text-secondary)]">
-                            {lastMessage.sender?.name || (lastMessage.sender === user?._id ? 'You' : partner?.name)}
-                          </p>
-                          <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                            {lastMessage.isDeleted ? (
-                              <span className="italic opacity-60">This message was deleted.</span>
-                            ) : lastMessage.type === 'text' ? (
-                              lastMessage.text
-                            ) : (
-                              `Sent a ${lastMessage.type}`
-                            )}
-                          </p>
-                          <p className="text-[10px] text-[var(--text-tertiary)]">
-                            {new Date(lastMessage.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="text-center opacity-70">
-                          <p className="text-xs font-semibold text-[var(--text-secondary)]">No messages yet</p>
-                          <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Send a sweet message to spark the conversation!</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                        <span className="px-5 py-2.5 rounded-full bg-[var(--bg-elevated)]/60 backdrop-blur-md border border-[var(--glass-border)] shadow-sm flex items-center gap-2">
+                          <div className={`w-2 h-2 rounded-full ${partnerOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                          {partner?.name || 'Partner'} is {partnerOnline ? 'Online' : 'Offline'}
+                        </span>
 
-                  <Link 
-                    to="/chat" 
-                    className="mt-4 w-full py-2.5 px-4 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white font-semibold text-center text-sm shadow-sm transition-all flex items-center justify-center gap-2"
-                  >
-                    Open Chat Room
-                  </Link>
-                </Card>
+                      </div>
 
-                {/* Upcoming Anniversary Calendar List */}
-                <Card hover={false} className="p-6 space-y-4 border border-[var(--border-color)] flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-base text-[var(--text-primary)] flex items-center gap-2 border-b border-[var(--border-color)] pb-3 justify-between">
-                      <span className="flex items-center gap-2">📅 Shared Planner & Events</span>
-                      <span className="text-xs text-[var(--color-primary)] font-bold">{getNextAnniversaryCountdown()}</span>
-                    </h4>
-                    
-                    <div className="mt-4 space-y-2">
-                      {events.filter(e => new Date(e.startDate) >= new Date()).slice(0, 3).length > 0 ? (
-                        events.filter(e => new Date(e.startDate) >= new Date()).slice(0, 3).map((e) => (
-                          <div key={e._id} className="flex justify-between items-center text-xs p-2.5 bg-[var(--bg-tertiary)] border border-[var(--border-color)]/40 rounded-xl font-medium">
-                            <div>
-                              <p className="font-bold text-[var(--text-primary)]">{e.title}</p>
-                              <p className="text-[10px] text-[var(--text-tertiary)] font-bold uppercase mt-0.5">{e.category}</p>
+                      <p className="max-w-2xl text-lg lg:text-xl font-medium italic text-[var(--text-secondary)] opacity-90 mt-2">
+                        "Small moments create lifelong memories."
+                      </p>
+
+                      {(() => {
+                        const activeTimeCapsule = memories.find(m => m.isLocked);
+                        if (!activeTimeCapsule) return null;
+                        
+                        const unlockDate = new Date(activeTimeCapsule.unlockDate);
+                        const daysLeft = Math.ceil((unlockDate - new Date()) / (1000 * 60 * 60 * 24));
+                        
+                        return (
+                          <div className="w-full flex justify-center mt-6">
+                            <div className="relative group cursor-pointer px-6 py-4 rounded-3xl bg-[var(--color-primary)]/20 border border-[var(--color-primary)] shadow-[0_0_20px_var(--color-primary-50)] flex items-center gap-4 hover:scale-105 transition-transform duration-300">
+                              <div className="absolute inset-0 bg-[var(--color-primary)]/20 animate-pulse rounded-3xl blur-md" />
+                              <div className="relative z-10 w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-[var(--color-primary)] text-2xl backdrop-blur-md">
+                                ⏳
+                              </div>
+                              <div className="relative z-10 text-left">
+                                <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">Time Capsule Buried</p>
+                                <p className="text-lg font-bold text-white">Unlocks in {daysLeft} {daysLeft === 1 ? 'day' : 'days'}</p>
+                              </div>
                             </div>
-                            <span className="text-[10px] text-[var(--text-tertiary)] font-bold">{new Date(e.startDate).toLocaleDateString()}</span>
                           </div>
-                        ))
-                      ) : (
-                        <div className="h-28 bg-[var(--bg-tertiary)] border border-dashed border-[var(--border-color)] rounded-xl flex flex-col items-center justify-center p-4 text-center opacity-75">
-                          <p className="text-xs font-semibold text-[var(--text-secondary)]">No upcoming events scheduled</p>
-                          <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Anniversaries and date nights will appear here.</p>
-                        </div>
-                      )}
+                        );
+                      })()}
+
+                      {/* Quick Actions */}
+                      <div className="flex flex-wrap items-center justify-center gap-4 pt-4 w-full">
+                        <Link to="/memories" className="btn btn-primary px-8 py-3.5 rounded-full shadow-lg hover:shadow-xl transition-all flex items-center gap-2 text-sm font-bold">
+                          📸 Create Memory
+                        </Link>
+                        <Link to="/chat" className="btn px-8 py-3.5 rounded-full bg-[var(--bg-elevated)]/80 backdrop-blur-md border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-2 text-sm font-bold">
+                          💬 Open Chat
+                        </Link>
+                        <Link to="/planner" className="btn px-8 py-3.5 rounded-full bg-[var(--bg-elevated)]/80 backdrop-blur-md border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-2 text-sm font-bold">
+                          ❤️ Plan Date
+                        </Link>
+                        <Link to="/calendar" className="btn px-8 py-3.5 rounded-full bg-[var(--bg-elevated)]/80 backdrop-blur-md border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-2 text-sm font-bold">
+                          📅 View Calendar
+                        </Link>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex gap-2.5 mt-4 pt-3 border-t border-[var(--border-color)]/50">
-                    <Link to="/calendar" className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--color-primary-50)] text-[var(--color-primary)] hover:bg-[var(--color-primary-100)] text-center text-xs font-bold transition-all shadow-sm">
-                      Open Calendar
-                    </Link>
-                    <Link to="/planner" className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--color-primary)] text-white hover:opacity-90 text-center text-xs font-bold transition-all shadow-sm">
-                      Open Planners
-                    </Link>
-                  </div>
-                </Card>
+                  {/* Relationship Summary Cards Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    
 
-              </div>
-            </motion.div>
+
+                    {/* Partner Online */}
+                    <div className="glass-card p-6 flex flex-col justify-between group cursor-default h-44">
+                      <div className="flex justify-between items-start">
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl ${partnerOnline ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-500/10 text-slate-500'}`}>
+                          👩‍❤️‍👨
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Partner Status</p>
+                        <p className="text-2xl font-bold text-[var(--text-primary)]">{partnerOnline ? 'Online Now' : 'Offline'}</p>
+                      </div>
+                    </div>
+
+                    {/* Next Date */}
+                    <Link to="/calendar" className="glass-card p-6 flex flex-col justify-between group h-44">
+                      <div className="flex justify-between items-start">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center text-2xl">
+                          📅
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Next Date</p>
+                        <p className="text-2xl font-bold text-[var(--text-primary)] truncate">{nextEvent ? nextEvent.title : 'None Planned'}</p>
+                      </div>
+                    </Link>
+
+                    {/* Latest Memory */}
+                    <Link to="/memories" className="glass-card p-6 flex flex-col justify-between group h-44">
+                      <div className="flex justify-between items-start">
+                        <div className="w-12 h-12 rounded-2xl bg-pink-500/10 text-pink-500 flex items-center justify-center text-2xl">
+                          📸
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Latest Memory</p>
+                        <p className="text-2xl font-bold text-[var(--text-primary)] truncate">{latestMemory ? latestMemory.title : 'No Memories Yet'}</p>
+                      </div>
+                    </Link>
+
+                    {/* Shared Savings */}
+                    <Link to="/finance" className="glass-card p-6 flex flex-col justify-between group h-44">
+                      <div className="flex justify-between items-start">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-2xl">
+                          💰
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Shared Savings</p>
+                        <p className="text-2xl font-bold text-[var(--text-primary)]">${summary?.monthly?.savings !== undefined ? summary.monthly.savings.toLocaleString() : '0.00'}</p>
+                      </div>
+                    </Link>
+
+                    {/* Shared Goals */}
+                    <Link to="/planner" className="glass-card p-6 flex flex-col justify-between group h-44">
+                      <div className="flex justify-between items-start">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-2xl">
+                          🎯
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Pending Tasks</p>
+                        <p className="text-2xl font-bold text-[var(--text-primary)]">{tasks.filter(t => !t.completed).length} Active</p>
+                      </div>
+                    </Link>
+
+                  </div>
+                </motion.div>
+              );
+            })()
           )}
         </AnimatePresence>
       </Container>
     </PageWrapper>
   );
 }
+

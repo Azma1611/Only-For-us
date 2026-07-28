@@ -1,13 +1,12 @@
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutDashboard, ChevronLeft, LogOut, User, MessageCircle, Calendar, ClipboardList, Wallet, BookOpen, Target, Sparkles, Bell, Settings, Image as ImageIcon } from 'lucide-react';
+import { LayoutDashboard, LogOut, User, MessageCircle, Calendar, ClipboardList, Wallet, BookOpen, Target, Sparkles, Bell, Settings, Image as ImageIcon, Heart } from 'lucide-react';
 import useUIStore from '@/store/uiStore';
 import useAuthStore from '@/store/authStore';
 import authService from '@/services/authService';
 import { cn } from '@/lib/utils';
 import { NAV_ITEMS } from '@/config/constants';
 import Avatar from '@/components/ui/Avatar';
-import Badge from '@/components/ui/Badge';
 
 const iconMap = {
   LayoutDashboard,
@@ -25,7 +24,7 @@ const iconMap = {
 };
 
 export default function Sidebar() {
-  const { sidebarOpen, toggleSidebar, addToast } = useUIStore();
+  const { addToast } = useUIStore();
   const { user, refreshToken, logout: storeLogout } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,142 +51,102 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Sidebar */}
+      {/* Floating Glass Sidebar */}
       <motion.aside
         className={cn(
-          'fixed left-0 top-0 bottom-0 z-40 flex flex-col',
-          'bg-[var(--sidebar-bg)] backdrop-blur-xl border-r border-[var(--border-color)]',
-          'transition-all duration-300 ease-[var(--ease-smooth)]',
-          'hidden lg:flex'
+          'fixed left-4 top-4 bottom-4 z-40 flex flex-col',
+          'bg-[var(--sidebar-bg)] backdrop-blur-xl border border-[var(--glass-border)] rounded-[30px] shadow-[var(--glass-shadow)] mood-sidebar',
+          'transition-all duration-500 ease-[var(--ease-spring)] w-20 hover:w-64 group',
+          'hidden lg:flex overflow-hidden'
         )}
-        animate={{ width: sidebarOpen ? 260 : 72 }}
+        initial={{ x: -100 }}
+        animate={{ x: 0 }}
       >
         {/* Logo */}
-        <div className="flex items-center gap-3 px-4 h-20 lg:h-22 border-b border-[var(--border-color)]">
-          <div className="w-9 h-9 rounded-xl gradient-primary flex items-center justify-center flex-shrink-0">
-            <span className="text-white text-lg">💕</span>
+        <div className="flex items-center gap-4 px-5 h-24 border-b border-[var(--border-color)]/50 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center shrink-0 mood-transition">
+            <Heart className="w-6 h-6 fill-current" />
           </div>
-          <AnimatePresence>
-            {sidebarOpen && (
-              <motion.span
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                className="font-display font-bold text-lg gradient-text whitespace-nowrap overflow-hidden"
-              >
-                Only For Us
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* User info */}
-        <div className="px-3 py-4 border-b border-[var(--border-color)]">
-          <div className={cn(
-            'flex items-center gap-3 p-2 rounded-xl',
-            sidebarOpen ? '' : 'justify-center'
-          )}>
-            <Avatar name={user?.name || 'User'} src={user?.avatar} size="sm" />
-            <AnimatePresence>
-              {sidebarOpen && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="overflow-hidden"
-                >
-                  <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                    {user?.name || 'User'}
-                  </p>
-                  <div className="mt-0.5">
-                    {isPaired ? (
-                      <Badge variant="primary" size="sm">Paired 💕</Badge>
-                    ) : (
-                      <Badge variant="secondary" size="sm">Single Onboarding</Badge>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <motion.span
+            className="font-display font-bold text-xl text-[var(--color-primary)] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300 mood-transition"
+          >
+            Only For Us
+          </motion.span>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto no-scrollbar px-3 py-3">
-          <div className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = iconMap[item.icon] || LayoutDashboard;
-              const isActive = location.pathname === item.path;
+        <nav className="flex-1 overflow-y-auto no-scrollbar px-3 py-6 space-y-2">
+          {NAV_ITEMS.map((item) => {
+            const Icon = iconMap[item.icon] || LayoutDashboard;
+            const isActive = location.pathname === item.path;
 
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  'relative flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-semibold transition-all duration-300 overflow-hidden',
+                  !isActive && 'text-[var(--text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 hover:translate-x-1'
+                )}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="sidebar-active"
+                    className="absolute inset-0 rounded-2xl bg-[var(--color-primary)]/10 border-2 border-[var(--color-primary)]/40 mood-transition"
+                    transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+                  />
+                )}
+                <Icon 
                   className={cn(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all relative',
-                    sidebarOpen ? '' : 'justify-center',
-                    isActive
-                      ? 'text-[var(--color-primary)] bg-[var(--color-primary-50)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
-                  )}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active"
-                      className="absolute inset-0 rounded-xl bg-[var(--color-primary)] opacity-[0.08]"
-                      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                    />
-                  )}
-                  <Icon className={cn('w-5 h-5 flex-shrink-0 relative z-10', isActive && 'text-[var(--color-primary)]')} />
-                  <AnimatePresence>
-                    {sidebarOpen && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: 'auto' }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="relative z-10 whitespace-nowrap overflow-hidden"
-                      >
-                        {item.label}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </NavLink>
-              );
-            })}
-          </div>
+                    'w-5 h-5 shrink-0 relative z-10 transition-transform duration-300', 
+                    isActive ? 'text-[var(--color-primary)] scale-110' : 'group-hover:scale-110'
+                  )} 
+                />
+                <span className={cn(
+                  "relative z-10 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-[-10px] group-hover:translate-x-0",
+                  isActive ? 'text-[var(--color-primary)]' : ''
+                )}>
+                  {item.label}
+                </span>
+              </NavLink>
+            );
+          })}
         </nav>
 
-        {/* Bottom actions */}
-        <div className="px-3 py-3 border-t border-[var(--border-color)] space-y-1">
-          {/* Logout Button */}
-          <button
-            onClick={handleLogout}
-            className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all w-full',
-              'text-[var(--color-error)] hover:bg-red-50 dark:hover:bg-red-950/15',
-              sidebarOpen ? '' : 'justify-center'
-            )}
-          >
-            <LogOut className="w-5 h-5 flex-shrink-0" />
-            {sidebarOpen && <span>Sign Out</span>}
-          </button>
+        {/* Bottom User Section */}
+        <div className="px-3 py-4 border-t border-[var(--border-color)]/50 shrink-0">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-4 px-2 py-2 rounded-2xl hover:bg-[var(--bg-tertiary)] transition-colors overflow-hidden cursor-default">
+              <div className="shrink-0 relative">
+                <Avatar name={user?.name || 'User'} src={user?.avatar} size="sm" />
+                <div className={cn(
+                  "absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--sidebar-bg)]",
+                  isPaired ? "bg-emerald-500" : "bg-amber-500"
+                )} />
+              </div>
+              <div className="whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <p className="text-sm font-bold text-[var(--text-primary)] truncate max-w-[140px]">
+                  {user?.name || 'User'}
+                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  {isPaired ? 'Paired 💕' : 'Single'}
+                </p>
+              </div>
+            </div>
 
-          {/* Collapse toggle */}
-          <button
-            onClick={toggleSidebar}
-            className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all w-full',
-              'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]',
-              sidebarOpen ? '' : 'justify-center'
-            )}
-          >
-            <motion.div animate={{ rotate: sidebarOpen ? 0 : 180 }}>
-              <ChevronLeft className="w-5 h-5" />
-            </motion.div>
-            {sidebarOpen && <span>Collapse</span>}
-          </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-semibold transition-all duration-300 text-[var(--color-error)] hover:bg-red-500/10 hover:translate-x-1 overflow-hidden"
+            >
+              <LogOut className="w-5 h-5 shrink-0 group-hover:scale-110 transition-transform duration-300" />
+              <span className="whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-[-10px] group-hover:translate-x-0">
+                Sign Out
+              </span>
+            </button>
+          </div>
         </div>
       </motion.aside>
     </>
   );
 }
+

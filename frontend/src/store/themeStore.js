@@ -9,13 +9,19 @@ const useThemeStore = create(
     (set, get) => ({
       theme: 'auto', // 'light' | 'dark' | 'auto'
       resolvedTheme: 'dark', // The actual applied theme
+      mood: 'purple', // 'purple' | 'love' | 'sad' | 'angry'
 
       setTheme: (theme) => {
         set({ theme });
-        get().applyTheme(theme);
+        get().applyTheme(theme, get().mood);
       },
 
-      applyTheme: (theme) => {
+      setMood: (mood) => {
+        set({ mood });
+        get().applyTheme(get().theme, mood);
+      },
+
+      applyTheme: (theme, mood) => {
         let resolved = theme;
         if (theme === 'auto') {
           resolved = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -23,25 +29,26 @@ const useThemeStore = create(
             : 'light';
         }
         document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-mood', mood);
         set({ resolvedTheme: resolved });
       },
 
       initTheme: () => {
-        const { theme, applyTheme } = get();
-        applyTheme(theme);
+        const { theme, mood, applyTheme } = get();
+        applyTheme(theme, mood);
 
         // Listen for system theme changes
         const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
         mediaQuery.addEventListener('change', () => {
           if (get().theme === 'auto') {
-            applyTheme('auto');
+            get().applyTheme('auto', get().mood);
           }
         });
       },
     }),
     {
       name: 'ofu-theme',
-      partialize: (state) => ({ theme: state.theme }),
+      partialize: (state) => ({ theme: state.theme, mood: state.mood }),
     }
   )
 );

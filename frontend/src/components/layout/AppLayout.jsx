@@ -1,12 +1,14 @@
 import { Outlet } from 'react-router';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import MobileNav from './MobileNav';
 import Modal from '@/components/ui/Modal';
-import MoodThemeBackground from '@/components/ui/MoodThemeBackground';
+import ThemeBackground from '@/components/ui/ThemeBackground';
+
 import useUIStore from '@/store/uiStore';
 import useMediaQuery from '@/hooks/useMediaQuery';
 import useSocketStore from '@/store/socketStore';
-import useMoodThemeStore from '@/store/moodThemeStore';
+
 import { useEffect } from 'react';
 
 /**
@@ -20,38 +22,37 @@ export default function AppLayout() {
   const connectSocket = useSocketStore((state) => state.connectSocket);
   const disconnectSocket = useSocketStore((state) => state.disconnectSocket);
 
-  const fetchMoodTheme = useMoodThemeStore((state) => state.fetchMoodTheme);
-  const initMoodTheme = useMoodThemeStore((state) => state.initMoodTheme);
+
 
   useEffect(() => {
     connectSocket();
-    initMoodTheme(); // Apply persisted mood immediately
-    fetchMoodTheme(); // Then sync from API
     return () => {
       disconnectSocket();
     };
-  }, [connectSocket, disconnectSocket, fetchMoodTheme, initMoodTheme]);
+  }, [connectSocket, disconnectSocket]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] mood-transition">
-      {/* Mood theme animated background */}
-      <MoodThemeBackground />
+    <div className="app-layout min-h-screen relative theme-transition">
+      <ThemeBackground />
 
       {/* Sidebar */}
       <Sidebar />
+      
+      {/* Mobile Navigation */}
+      <MobileNav />
 
       {/* Main content area */}
       <div
         className="relative z-10 transition-all duration-300 ease-[var(--ease-smooth)]"
         style={{
-          marginLeft: isDesktop ? (sidebarOpen ? 260 : 72) : 0,
+          marginLeft: isDesktop ? '104px' : '0px',
         }}
       >
         {/* Topbar */}
         <Topbar />
 
         {/* Page content */}
-        <div className="page-container">
+        <div className="page-container relative z-10 pb-24 lg:pb-8">
           <Outlet />
         </div>
       </div>

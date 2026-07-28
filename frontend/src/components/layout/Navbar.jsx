@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
-import { Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight, Heart } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { ROUTES } from '@/config/constants';
@@ -37,8 +37,8 @@ export default function Navbar() {
         <div className="flex items-center gap-10 lg:gap-14">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 flex-shrink-0">
-            <div className="w-7 h-7 rounded-lg gradient-primary flex items-center justify-center">
-              <span className="text-white text-xs">💕</span>
+            <div className="w-7 h-7 rounded-full logo-bg flex items-center justify-center">
+              <span className="text-sm">💕</span>
             </div>
             <span className="font-display font-extrabold text-lg gradient-text">
               Only For Us

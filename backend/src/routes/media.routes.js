@@ -1,5 +1,6 @@
 import express from 'express';
-import { protect, verifyRelationship } from '../middleware/auth.middleware.js';
+import { protect } from '../middlewares/auth.middleware.js';
+import { verifyRelationship } from '../middlewares/relationship.middleware.js';
 import { upload } from '../services/cloudinary.service.js';
 import {
   uploadMedia,

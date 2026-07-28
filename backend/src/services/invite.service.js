@@ -1,6 +1,5 @@
 import crypto from 'crypto';
-import InviteCode from '../models/InviteCode.js';
-import User from '../models/User.js';
+import prisma from '../database/connection.js';
 
 /**
  * Generates a secure, true random alphanumeric character block matching 'OFU-XXXX-XXXX'
@@ -26,7 +25,7 @@ export const getUniqueInviteCode = async () => {
   let exists = true;
   while (exists) {
     code = generateSecureRandomCode();
-    const count = await InviteCode.countDocuments({ code });
+    const count = await prisma.inviteCode.count({ where: { code } });
     if (count === 0) {
       exists = false;
     }
@@ -38,30 +37,32 @@ export const getUniqueInviteCode = async () => {
  * Creates an invite code for a user
  */
 export const createInvite = async (userId) => {
-  const user = await User.findById(userId);
+  const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
     const error = new Error('User not found.');
     error.statusCode = 404;
     throw error;
   }
 
-  if (user.isConnected || user.relationshipId) {
+  if (user.relationshipId || user.partnerId) {
     const error = new Error('Cannot invite. You are already connected in a relationship.');
     error.statusCode = 400;
     throw error;
   }
 
   // Delete any old invites owned by this user
-  await InviteCode.deleteMany({ owner: userId });
+  await prisma.inviteCode.deleteMany({ where: { ownerId: userId } });
 
   const inviteCodeStr = await getUniqueInviteCode();
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-  const invite = await InviteCode.create({
-    code: inviteCodeStr,
-    owner: userId,
-    expiresAt,
-    isUsed: false,
+  const invite = await prisma.inviteCode.create({
+    data: {
+      code: inviteCodeStr,
+      ownerId: userId,
+      expiresAt,
+      isUsed: false,
+    }
   });
 
   return invite;
@@ -71,10 +72,12 @@ export const createInvite = async (userId) => {
  * Returns the currently active, non-expired, unused invite code owned by the user
  */
 export const getInvite = async (userId) => {
-  const invite = await InviteCode.findOne({
-    owner: userId,
-    isUsed: false,
-    expiresAt: { $gt: new Date() },
+  const invite = await prisma.inviteCode.findFirst({
+    where: {
+      ownerId: userId,
+      isUsed: false,
+      expiresAt: { gt: new Date() },
+    }
   });
   return invite;
 };
@@ -84,15 +87,15 @@ export const getInvite = async (userId) => {
  */
 export const regenerateInvite = async (userId) => {
   // Check connection status first
-  const user = await User.findById(userId);
-  if (user.isConnected || user.relationshipId) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (user.relationshipId || user.partnerId) {
     const error = new Error('Cannot regenerate. You are already connected in a relationship.');
     error.statusCode = 400;
     throw error;
   }
 
   // Delete all existing codes
-  await InviteCode.deleteMany({ owner: userId });
+  await prisma.inviteCode.deleteMany({ where: { ownerId: userId } });
 
   // Create new invite
   return createInvite(userId);

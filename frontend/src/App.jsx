@@ -27,6 +27,8 @@ import {
   MediaPage,
 } from '@/routes';
 
+
+
 /**
  * Root application component — defines all routes and global providers
  */

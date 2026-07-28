@@ -1,9 +1,9 @@
 import http from 'http';
 import dotenv from 'dotenv';
-import connectDB from './database/connection.js';
+import { connectDB } from './database/connection.js';
 import configureCloudinary from './config/cloudinary.js';
 import { initSocket } from './socket/socket.js';
-import { initCronJobs } from './services/cron.service.js';
+// import { initCronJobs } from './services/cron.service.js';
 
 // 1. Load ENV
 console.log('Loading Environment Variables...');
@@ -16,8 +16,8 @@ const PORT = process.env.PORT || 5000;
  */
 const startServer = async () => {
   try {
-    // 2. Connect MongoDB Atlas
-    console.log('Connecting to MongoDB Atlas...');
+    // 2. Connect MongoDB Atlas (Now Prisma connection)
+    console.log('Connecting to Database...');
     await connectDB();
 
     // 3. Start Express
@@ -33,7 +33,7 @@ const startServer = async () => {
     initSocket(server);
 
     // Initialize background CRON jobs
-    initCronJobs();
+    // initCronJobs();
 
     // 5. Server Running
     server.listen(PORT, () => {

@@ -2,17 +2,19 @@ import { Bell, Search, Menu } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router';
 import { useEffect } from 'react';
-import ThemeToggle from '@/components/ui/ThemeToggle';
+import ThemeSelector from '@/components/ui/ThemeSelector';
 import Avatar from '@/components/ui/Avatar';
 import useAuthStore from '@/store/authStore';
 import useUIStore from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { useState } from 'react';
 
 export default function Topbar() {
   const { user } = useAuthStore();
-  const { toggleSearch, setMobileNavOpen } = useUIStore();
+  const { toggleSearch } = useUIStore();
   const { unreadCount, fetchNotifications } = useNotificationStore();
   const navigate = useNavigate();
+
 
   // Fetch initial notifications for count
   useEffect(() => {
@@ -20,36 +22,27 @@ export default function Topbar() {
   }, [fetchNotifications]);
 
   return (
-    <header className="sticky top-0 z-30 h-20 lg:h-22 flex items-center justify-between px-6 lg:px-12 bg-[var(--bg-primary)]/80 backdrop-blur-lg border-b border-[var(--border-color)]">
-      {/* Left */}
+    <div className="px-4 py-4 lg:px-8 sticky top-0 z-40 pointer-events-none">
+      <header className="pointer-events-auto h-16 flex items-center justify-between px-6 bg-[var(--bg-primary)] backdrop-blur-xl border border-[var(--color-primary)]/30 rounded-full shadow-sm mood-navbar transition-all duration-500">
+        {/* Left */}
       <div className="flex items-center gap-3">
-        {/* Mobile menu toggle */}
-        <button
-          className="lg:hidden p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
-          onClick={() => setMobileNavOpen(true)}
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-
         {/* Search */}
         <motion.button
-          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-tertiary)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] text-sm transition-colors"
+          className="p-2 rounded-xl bg-[var(--bg-tertiary)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors"
           onClick={toggleSearch}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
         >
-          <Search className="w-4 h-4" />
-          <span className="hidden sm:inline">Search...</span>
-          <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 ml-2 text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded">
-            ⌘K
-          </kbd>
+          <Search className="w-5 h-5" />
         </motion.button>
       </div>
 
       {/* Right */}
       <div className="flex items-center gap-2">
+
+
         {/* Theme toggle */}
-        <ThemeToggle compact />
+        <ThemeSelector />
 
         {/* Notifications */}
         <motion.button
@@ -79,6 +72,10 @@ export default function Topbar() {
           </span>
         </motion.button>
       </div>
-    </header>
+      </header>
+
+
+    </div>
   );
 }
+

@@ -461,7 +461,7 @@ export default function ChatPage() {
       mediaUrl: attachmentPreview ? attachmentPreview.mediaUrl : null,
       fileName: attachmentPreview ? attachmentPreview.fileName : null,
       mimeType: attachmentPreview ? attachmentPreview.mimeType : null,
-      replyTo: replyTo ? replyTo._id : null,
+      replyTo: replyTo ? replyTo.id : null,
     };
 
     emitSendMessage(payload);
@@ -479,7 +479,7 @@ export default function ChatPage() {
     e.preventDefault();
     if (!inputText.trim() || !editingMessage) return;
 
-    emitEditMessage(editingMessage._id, inputText.trim());
+    emitEditMessage(editingMessage.id, inputText.trim());
     setInputText('');
     setEditingMessage(null);
   };
@@ -531,10 +531,10 @@ export default function ChatPage() {
     messages.forEach((msg) => {
       const dateLabel = getDayLabel(msg.createdAt);
       if (dateLabel !== lastDateLabel) {
-        groups.push({ type: 'separator', label: dateLabel, id: `sep-${msg._id}` });
+        groups.push({ type: 'separator', label: dateLabel, id: `sep-${msg.id}` });
         lastDateLabel = dateLabel;
       }
-      groups.push({ type: 'message', message: msg, id: msg._id });
+      groups.push({ type: 'message', message: msg, id: msg.id });
     });
 
     return groups;
@@ -548,7 +548,7 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-100px)] lg:h-[calc(100vh-88px)] bg-[var(--bg-primary)] rounded-3xl overflow-hidden border border-[var(--border-color)] shadow-soft relative">
+    <div className="flex h-[calc(100dvh-160px)] lg:h-[calc(100vh-88px)] bg-[var(--bg-primary)] rounded-3xl overflow-hidden border border-[var(--border-color)] shadow-soft relative">
       
       {/* 1. CHAT MAIN PANEL */}
       <div className="flex-1 flex flex-col h-full bg-[var(--bg-secondary)] relative">
@@ -676,24 +676,24 @@ export default function ChatPage() {
                 }
 
                 const msg = item.message;
-                const isOwn = msg.sender?._id === user?._id || msg.sender === user?._id;
+                const isOwn = msg.sender?.id === user?.id || msg.sender === user?.id;
                 
                 // Determine read/seen details
                 const isDelivered = msg.deliveredTo && msg.deliveredTo.length > 1;
                 const isSeen = msg.readBy && msg.readBy.length > 1;
-                const isHighlighted = highlightedMessageId === msg._id;
+                const isHighlighted = highlightedMessageId === msg.id;
 
                 return (
                   <div 
-                    key={msg._id} 
-                    id={`msg-${msg._id}`}
+                    key={msg.id} 
+                    id={`msg-${msg.id}`}
                     className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group relative transition-colors duration-500 ${isHighlighted ? 'bg-[var(--color-primary-50)]/45 rounded-2xl p-2' : ''}`}
                   >
                     
                     {/* Quoted Message display above bubble */}
                     {msg.replyTo && (
                       <div 
-                        onClick={() => handleJumpToMessage(msg.replyTo._id || msg.replyTo)}
+                        onClick={() => handleJumpToMessage(msg.replyTo.id || msg.replyTo)}
                         className={`flex items-center gap-1.5 text-xs text-[var(--text-tertiary)] mb-1 cursor-pointer bg-[var(--bg-tertiary)] px-2.5 py-1 rounded-lg border border-[var(--border-color)] max-w-sm truncate hover:opacity-80 transition-opacity`}
                       >
                         <Reply className="w-3 h-3 flex-shrink-0" />
@@ -771,7 +771,7 @@ export default function ChatPage() {
                         {msg.reactions && msg.reactions.length > 0 && (
                           <div className={`absolute bottom-[-10px] ${isOwn ? 'left-2' : 'right-2'} flex gap-1 bg-[var(--bg-secondary)] px-2 py-0.5 rounded-full border border-[var(--border-color)] shadow-sm text-xs select-none z-10 scale-95`}>
                             {msg.reactions.map((r, i) => (
-                              <span key={i} title={`Reacted by user`} className="cursor-pointer" onClick={() => emitMessageReaction(msg._id, r.emoji)}>
+                              <span key={i} title={`Reacted by user`} className="cursor-pointer" onClick={() => emitMessageReaction(msg.id, r.emoji)}>
                                 {r.emoji}
                               </span>
                             ))}
@@ -786,7 +786,7 @@ export default function ChatPage() {
                           {/* Emoji quick reaction popover trigger */}
                           <div className="relative">
                             <button 
-                              onClick={() => setActiveMenuMessageId(activeMenuMessageId === msg._id ? null : msg._id)}
+                              onClick={() => setActiveMenuMessageId(activeMenuMessageId === msg.id ? null : msg.id)}
                               className="p-1.5 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] rounded-full transition-all"
                             >
                               <MoreVertical className="w-4 h-4" />
@@ -794,7 +794,7 @@ export default function ChatPage() {
                             
                             {/* POPUP OPTIONS TRAY */}
                             <AnimatePresence>
-                              {activeMenuMessageId === msg._id && (
+                              {activeMenuMessageId === msg.id && (
                                 <motion.div 
                                   initial={{ scale: 0.8, opacity: 0, y: 5 }}
                                   animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -807,7 +807,7 @@ export default function ChatPage() {
                                       <button 
                                         key={emoji}
                                         onClick={() => {
-                                          emitMessageReaction(msg._id, emoji);
+                                          emitMessageReaction(msg.id, emoji);
                                           setActiveMenuMessageId(null);
                                         }}
                                         className="hover:scale-125 text-base transition-transform active:scale-95"
@@ -833,12 +833,12 @@ export default function ChatPage() {
                                     </button>
                                   )}
 
-                                  <button onClick={() => handleDeleteMessage(msg._id, 'me')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-950/10 rounded-lg font-semibold">
+                                  <button onClick={() => handleDeleteMessage(msg.id, 'me')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-950/10 rounded-lg font-semibold">
                                     <Trash2 className="w-3.5 h-3.5" /> Delete for Me
                                   </button>
 
                                   {isOwn && (
-                                    <button onClick={() => handleDeleteMessage(msg._id, 'everyone')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-950/10 rounded-lg font-semibold">
+                                    <button onClick={() => handleDeleteMessage(msg.id, 'everyone')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-950/10 rounded-lg font-semibold">
                                       <Trash2 className="w-3.5 h-3.5" /> Delete for Everyone
                                     </button>
                                   )}

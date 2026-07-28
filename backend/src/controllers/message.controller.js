@@ -1,5 +1,4 @@
-import Message from '../models/Message.js';
-import Relationship from '../models/Relationship.js';
+import prisma from '../database/connection.js';
 import { uploadToCloudinary } from '../services/cloudinary.service.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { emitToCouple } from '../socket/socket.js';
@@ -16,7 +15,10 @@ export const getMessages = async (req, res, next) => {
     }
 
     // Sort by chronological order
-    const messages = await Message.find({ relationshipId }).sort({ createdAt: 1 });
+    const messages = await prisma.message.findMany({
+      where: { relationshipId },
+      orderBy: { createdAt: 'asc' }
+    });
     return sendSuccess(res, 'Messages fetched successfully.', { messages });
   } catch (error) {
     next(error);
@@ -33,15 +35,15 @@ export const sendMessage = async (req, res, next) => {
       return sendError(res, 'You must be in a relationship to send messages.', 400);
     }
 
-    const rel = await Relationship.findById(relationshipId);
+    const rel = await prisma.relationship.findUnique({ where: { id: relationshipId } });
     if (!rel) {
       return sendError(res, 'Relationship space not found.', 404);
     }
 
     // Determine partner recipient
-    const receiverId = rel.partnerOne.toString() === req.user._id.toString()
-      ? rel.partnerTwo
-      : rel.partnerOne;
+    const receiverId = rel.partnerOneId === req.user.id
+      ? rel.partnerTwoId
+      : rel.partnerOneId;
 
     if (!receiverId) {
       return sendError(res, 'Your partner has not joined the relationship space yet.', 400);
@@ -55,17 +57,19 @@ export const sendMessage = async (req, res, next) => {
       attachmentUrl = await uploadToCloudinary(req.file.buffer, 'chat_attachments');
     }
 
-    const newMessage = await Message.create({
-      relationshipId,
-      sender: req.user._id,
-      receiver: receiverId,
-      message: message || '',
-      messageType: messageType || (req.file ? 'image' : 'text'),
-      attachment: attachmentUrl,
-      delivered: true,
+    const newMessage = await prisma.message.create({
+      data: {
+        relationshipId,
+        senderId: req.user.id,
+        receiverId: receiverId,
+        text: message || '',
+        type: messageType || (req.file ? 'image' : 'text'),
+        mediaUrl: attachmentUrl,
+        deliveredTo: [req.user.id],
+      }
     });
 
-    logger.info(`Message ID ${newMessage._id} sent from user ${req.user.name} inside relationship ${relationshipId}`);
+    logger.info(`Message ID ${newMessage.id} sent from user ${req.user.name} inside relationship ${relationshipId}`);
 
     // Broadcast message payload to couple socket room
     emitToCouple(relationshipId, 'chat_message', { message: newMessage });
@@ -82,23 +86,29 @@ export const sendMessage = async (req, res, next) => {
 export const markAsSeen = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const message = await Message.findById(id);
+    const message = await prisma.message.findUnique({ where: { id } });
 
     if (!message) {
       return sendError(res, 'Message not found.', 404);
     }
 
-    if (message.receiver.toString() !== req.user._id.toString()) {
+    if (message.receiverId !== req.user.id) {
       return sendError(res, 'You are not authorized to mark this message as read.', 403);
     }
 
-    message.seen = true;
-    await message.save();
+    let readBy = Array.isArray(message.readBy) ? message.readBy : (message.readBy ? JSON.parse(message.readBy) : []);
+    if (!readBy.includes(req.user.id)) {
+      readBy.push(req.user.id);
+      await prisma.message.update({
+        where: { id },
+        data: { readBy }
+      });
+    }
 
     // Notify partner socket of read receipt
     emitToCouple(message.relationshipId, 'message_seen', {
-      messageId: message._id,
-      userId: req.user._id,
+      messageId: message.id,
+      userId: req.user.id,
     });
 
     return sendSuccess(res, 'Message marked as seen.', { message });
@@ -113,17 +123,17 @@ export const markAsSeen = async (req, res, next) => {
 export const deleteMessage = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const message = await Message.findById(id);
+    const message = await prisma.message.findUnique({ where: { id } });
 
     if (!message) {
       return sendError(res, 'Message not found.', 404);
     }
 
-    if (message.sender.toString() !== req.user._id.toString()) {
+    if (message.senderId !== req.user.id) {
       return sendError(res, 'You are not authorized to delete this message.', 403);
     }
 
-    await Message.deleteOne({ _id: id });
+    await prisma.message.delete({ where: { id } });
     
     // Broadcast delete event
     emitToCouple(message.relationshipId, 'message_deleted', { messageId: id });
@@ -146,23 +156,25 @@ export const updateMessage = async (req, res, next) => {
       return sendError(res, 'Message text is required to update.', 400);
     }
 
-    const msg = await Message.findById(id);
+    const msg = await prisma.message.findUnique({ where: { id } });
 
     if (!msg) {
       return sendError(res, 'Message not found.', 404);
     }
 
-    if (msg.sender.toString() !== req.user._id.toString()) {
+    if (msg.senderId !== req.user.id) {
       return sendError(res, 'You are not authorized to update this message.', 403);
     }
 
-    msg.message = message;
-    await msg.save();
+    const updatedMsg = await prisma.message.update({
+      where: { id },
+      data: { text: message }
+    });
 
     // Broadcast edit event to couple room
-    emitToCouple(msg.relationshipId, 'message_updated', { message: msg });
+    emitToCouple(updatedMsg.relationshipId, 'message_updated', { message: updatedMsg });
 
-    return sendSuccess(res, 'Message updated successfully.', { message: msg });
+    return sendSuccess(res, 'Message updated successfully.', { message: updatedMsg });
   } catch (error) {
     next(error);
   }

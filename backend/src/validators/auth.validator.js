@@ -18,8 +18,7 @@ export const validateRegister = [
   body('username')
     .optional()
     .trim()
-    .isLength({ min: 3 }).withMessage('Username must be at least 3 characters long.')
-    .isAlphanumeric().withMessage('Username must be alphanumeric with no symbols.'),
+    .isLength({ min: 3 }).withMessage('Username must be at least 3 characters long.'),
 ];
 
 /**

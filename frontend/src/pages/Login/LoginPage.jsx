@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Mail, Lock, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, Heart } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import useAuthStore from '@/store/authStore';
@@ -96,8 +96,8 @@ export default function LoginPage() {
         <div className="relative z-10 flex flex-col justify-between w-full p-10 xl:p-12">
           {/* Top — Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center transition-transform group-hover:scale-105">
-              <span className="text-white text-sm">💕</span>
+            <div className="w-8 h-8 rounded-full logo-bg flex items-center justify-center transition-transform group-hover:scale-105">
+              <span className="text-md">💕</span>
             </div>
             <span className="font-display font-bold text-lg text-white/90">Only For Us</span>
           </Link>
@@ -107,14 +107,14 @@ export default function LoginPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="space-y-5"
+            className="space-y-6"
           >
             <motion.div
-              className="text-5xl xl:text-6xl"
-              animate={{ scale: [1, 1.08, 1] }}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+              className="w-12 h-12 rounded-full logo-bg flex items-center justify-center shadow-lg"
+              animate={{ y: [0, -6, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
             >
-              💕
+              <span className="text-xl">💕</span>
             </motion.div>
             <h2 className="font-display font-bold text-[32px] xl:text-[36px] leading-tight text-white tracking-[-0.02em]">
               Welcome back
@@ -139,8 +139,6 @@ export default function LoginPage() {
                 ✨
               </div>
               <div>
-                <div className="text-sm font-semibold text-white/90">Sarah & James</div>
-                <div className="text-xs text-white/50">Together since 2023</div>
               </div>
             </div>
           </motion.div>
@@ -166,8 +164,8 @@ export default function LoginPage() {
           {/* Mobile logo */}
           <div className="lg:hidden mb-8">
             <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-                <span className="text-white text-sm">💕</span>
+              <div className="w-8 h-8 rounded-full logo-bg flex items-center justify-center">
+                <span className="text-md">💕</span>
               </div>
               <span className="font-display font-bold text-lg gradient-text">Only For Us</span>
             </Link>

@@ -1,5 +1,5 @@
 import { verifyAccessToken } from '../services/jwt.service.js';
-import User from '../models/User.js';
+import prisma from '../database/connection.js';
 import { sendError } from '../utils/response.js';
 
 /**
@@ -24,8 +24,8 @@ export const protect = async (req, res, next) => {
   try {
     const decoded = verifyAccessToken(token);
     
-    // Find user by decoded ID, excluding the hashed password field
-    const user = await User.findById(decoded.id);
+    // Find user by decoded ID
+    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
 
     if (!user) {
       return sendError(res, 'Not authorized, user account not found.', 401);

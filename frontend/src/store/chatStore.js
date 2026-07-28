@@ -60,20 +60,20 @@ const useChatStore = create((set, get) => ({
 
   updateMessage: (id, updatedMessage) => {
     set((state) => ({
-      messages: state.messages.map((m) => (m._id === id ? { ...m, ...updatedMessage } : m)),
+      messages: state.messages.map((m) => (m.id === id ? { ...m, ...updatedMessage } : m)),
     }));
   },
 
   removeMessage: (id) => {
     set((state) => ({
-      messages: state.messages.filter((m) => m._id !== id),
+      messages: state.messages.filter((m) => m.id !== id),
     }));
   },
 
   updateMessageStatus: (messageId, statusUpdate) => {
     set((state) => ({
       messages: state.messages.map((m) => {
-        if (m._id !== messageId) return m;
+        if (m.id !== messageId) return m;
         
         const updated = { ...m };
         if (statusUpdate.deliveredTo) {
@@ -99,7 +99,7 @@ const useChatStore = create((set, get) => ({
 
   updateMessageReactions: (messageId, reactions) => {
     set((state) => ({
-      messages: state.messages.map((m) => (m._id === messageId ? { ...m, reactions } : m)),
+      messages: state.messages.map((m) => (m.id === messageId ? { ...m, reactions } : m)),
     }));
   },
 

@@ -1,7 +1,6 @@
 import { Server } from 'socket.io';
 import { verifyAccessToken } from '../services/jwt.service.js';
-import User from '../models/User.js';
-import Message from '../models/Message.js';
+import prisma from '../database/connection.js';
 import logger from '../utils/logger.js';
 
 let io = null;
@@ -13,7 +12,7 @@ let io = null;
 export const initSocket = (server) => {
   io = new Server(server, {
     cors: {
-      origin: process.env.FRONTEND_URL,
+      origin: ['http://localhost:5173', 'http://localhost:5174'],
       credentials: true,
     },
   });
@@ -28,7 +27,7 @@ export const initSocket = (server) => {
       }
 
       const decoded = verifyAccessToken(token);
-      const user = await User.findById(decoded.id);
+      const user = await prisma.user.findUnique({ where: { id: decoded.id } });
 
       if (!user) {
         return next(new Error('Authentication failed, user account not found.'));
@@ -47,10 +46,13 @@ export const initSocket = (server) => {
     logger.info(`Socket connected: User ${user.name} <${user.email}>`);
 
     // Toggle user status to online in database
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { onlineStatus: 'online' }
+    });
     user.onlineStatus = 'online';
-    await user.save();
 
-    const relationshipId = user.relationshipId ? user.relationshipId.toString() : null;
+    const relationshipId = user.relationshipId;
     
     if (relationshipId) {
       socket.join(relationshipId);
@@ -58,7 +60,7 @@ export const initSocket = (server) => {
 
       // Broadcast userOnline presence to the couple room
       socket.to(relationshipId).emit('userOnline', {
-        userId: user._id,
+        userId: user.id,
         onlineStatus: 'online',
       });
     }
@@ -70,8 +72,8 @@ export const initSocket = (server) => {
 
     // Event: joinRelationshipRoom
     socket.on('joinRelationshipRoom', ({ relationshipId: rId }) => {
-      if (!user.relationshipId || user.relationshipId.toString() !== rId) {
-        logger.warn(`Unauthorized room join attempt by user ${user._id} to room ${rId}`);
+      if (!user.relationshipId || user.relationshipId !== rId) {
+        logger.warn(`Unauthorized room join attempt by user ${user.id} to room ${rId}`);
         socket.emit('error', { message: 'Unauthorized room access.' });
         return;
       }
@@ -80,7 +82,7 @@ export const initSocket = (server) => {
       
       // Let the partner know we are online
       socket.to(rId).emit('userOnline', {
-        userId: user._id,
+        userId: user.id,
         onlineStatus: 'online',
       });
     });
@@ -94,7 +96,7 @@ export const initSocket = (server) => {
     // Event: sendMessage
     socket.on('sendMessage', async (messageData) => {
       try {
-        if (!user.relationshipId || !user.isConnected) {
+        if (!user.relationshipId) {
           socket.emit('error', { message: 'Must be in an active relationship to chat.' });
           return;
         }
@@ -107,30 +109,33 @@ export const initSocket = (server) => {
           return;
         }
 
-        const newMessage = await Message.create({
-          relationshipId: user.relationshipId,
-          sender: user._id,
-          receiver: receiverId,
-          type: type || 'text',
-          text: text || '',
-          mediaUrl: mediaUrl || null,
-          fileName: fileName || null,
-          mimeType: mimeType || null,
-          replyTo: replyTo || null,
-          deliveredTo: [user._id],
-          readBy: [user._id],
+        const newMessage = await prisma.message.create({
+          data: {
+            relationshipId: user.relationshipId,
+            senderId: user.id,
+            receiverId: receiverId,
+            type: type || 'text',
+            text: text || '',
+            mediaUrl: mediaUrl || null,
+            fileName: fileName || null,
+            mimeType: mimeType || null,
+            replyToId: replyTo || null,
+            deliveredTo: [user.id],
+            readBy: [user.id],
+          },
+          include: {
+            sender: { select: { id: true, name: true, avatar: true } },
+            receiver: { select: { id: true, name: true, avatar: true } },
+            replyTo: {
+              include: {
+                sender: { select: { id: true, name: true } }
+              }
+            }
+          }
         });
 
-        const populatedMessage = await Message.findById(newMessage._id)
-          .populate('sender', 'name avatar')
-          .populate('receiver', 'name avatar')
-          .populate({
-            path: 'replyTo',
-            populate: { path: 'sender', select: 'name' }
-          });
-
         // Broadcast to both partners in relationship room
-        io.to(user.relationshipId.toString()).emit('receiveMessage', populatedMessage);
+        io.to(user.relationshipId).emit('receiveMessage', newMessage);
       } catch (error) {
         logger.error(`Error in sendMessage socket event: ${error.message}`);
         socket.emit('error', { message: 'Failed to send message via socket.' });
@@ -140,26 +145,31 @@ export const initSocket = (server) => {
     // Event: typingStart
     socket.on('typingStart', () => {
       if (relationshipId) {
-        socket.to(relationshipId).emit('typingStart', { userId: user._id });
+        socket.to(relationshipId).emit('typingStart', { userId: user.id });
       }
     });
 
     // Event: typingStop
     socket.on('typingStop', () => {
       if (relationshipId) {
-        socket.to(relationshipId).emit('typingStop', { userId: user._id });
+        socket.to(relationshipId).emit('typingStop', { userId: user.id });
       }
     });
 
     // Event: messageDelivered
     socket.on('messageDelivered', async ({ messageId }) => {
       try {
-        const msg = await Message.findById(messageId);
-        if (msg && !msg.deliveredTo.includes(user._id)) {
-          msg.deliveredTo.push(user._id);
-          await msg.save();
+        const msg = await prisma.message.findUnique({ where: { id: messageId } });
+        
+        let deliveredTo = Array.isArray(msg?.deliveredTo) ? msg.deliveredTo : (msg?.deliveredTo ? JSON.parse(msg.deliveredTo) : []);
+        if (msg && !deliveredTo.includes(user.id)) {
+          deliveredTo.push(user.id);
+          await prisma.message.update({
+            where: { id: messageId },
+            data: { deliveredTo }
+          });
           if (relationshipId) {
-            socket.to(relationshipId).emit('messageDelivered', { messageId, userId: user._id });
+            socket.to(relationshipId).emit('messageDelivered', { messageId, userId: user.id });
           }
         }
       } catch (error) {
@@ -170,15 +180,22 @@ export const initSocket = (server) => {
     // Event: messageSeen
     socket.on('messageSeen', async ({ messageId }) => {
       try {
-        const msg = await Message.findById(messageId);
-        if (msg && !msg.readBy.includes(user._id)) {
-          msg.readBy.push(user._id);
-          if (!msg.deliveredTo.includes(user._id)) {
-            msg.deliveredTo.push(user._id);
+        const msg = await prisma.message.findUnique({ where: { id: messageId } });
+        
+        let readBy = Array.isArray(msg?.readBy) ? msg.readBy : (msg?.readBy ? JSON.parse(msg.readBy) : []);
+        let deliveredTo = Array.isArray(msg?.deliveredTo) ? msg.deliveredTo : (msg?.deliveredTo ? JSON.parse(msg.deliveredTo) : []);
+
+        if (msg && !readBy.includes(user.id)) {
+          readBy.push(user.id);
+          if (!deliveredTo.includes(user.id)) {
+            deliveredTo.push(user.id);
           }
-          await msg.save();
+          await prisma.message.update({
+            where: { id: messageId },
+            data: { readBy, deliveredTo }
+          });
           if (relationshipId) {
-            socket.to(relationshipId).emit('messageSeen', { messageId, userId: user._id });
+            socket.to(relationshipId).emit('messageSeen', { messageId, userId: user.id });
           }
         }
       } catch (error) {
@@ -189,29 +206,35 @@ export const initSocket = (server) => {
     // Event: messageReaction
     socket.on('messageReaction', async ({ messageId, emoji }) => {
       try {
-        const msg = await Message.findById(messageId);
+        const msg = await prisma.message.findUnique({ where: { id: messageId } });
         if (!msg) return;
 
-        const existingReactionIndex = msg.reactions.findIndex(
-          (r) => r.sender.toString() === user._id.toString()
+        let reactions = Array.isArray(msg.reactions) ? msg.reactions : (msg.reactions ? JSON.parse(msg.reactions) : []);
+
+        const existingReactionIndex = reactions.findIndex(
+          (r) => r.sender === user.id
         );
 
         if (existingReactionIndex > -1) {
-          if (msg.reactions[existingReactionIndex].emoji === emoji) {
-            msg.reactions.splice(existingReactionIndex, 1);
+          if (reactions[existingReactionIndex].emoji === emoji) {
+            reactions.splice(existingReactionIndex, 1);
           } else {
-            msg.reactions[existingReactionIndex].emoji = emoji;
+            reactions[existingReactionIndex].emoji = emoji;
           }
         } else {
-          msg.reactions.push({ sender: user._id, emoji });
+          reactions.push({ sender: user.id, emoji });
         }
 
-        await msg.save();
+        await prisma.message.update({
+          where: { id: messageId },
+          data: { reactions }
+        });
+
         if (relationshipId) {
           io.to(relationshipId).emit('messageReaction', {
             messageId,
-            reactions: msg.reactions,
-            userId: user._id
+            reactions,
+            userId: user.id
           });
         }
       } catch (error) {
@@ -222,31 +245,37 @@ export const initSocket = (server) => {
     // Event: deleteMessage
     socket.on('deleteMessage', async ({ messageId, type }) => {
       try {
-        const msg = await Message.findById(messageId);
+        const msg = await prisma.message.findUnique({ where: { id: messageId } });
         if (!msg) return;
 
         if (type === 'everyone') {
-          if (msg.sender.toString() !== user._id.toString()) {
+          if (msg.senderId !== user.id) {
             socket.emit('error', { message: 'Unauthorized deletion.' });
             return;
           }
-          msg.isDeleted = true;
-          msg.text = 'This message was deleted.';
-          msg.mediaUrl = null;
-          msg.fileName = null;
-          msg.mimeType = null;
-          await msg.save();
+          
+          await prisma.message.update({
+            where: { id: messageId },
+            data: {
+              isDeleted: true,
+              text: 'This message was deleted.',
+              mediaUrl: null,
+              fileName: null,
+              mimeType: null,
+            }
+          });
 
           if (relationshipId) {
-            io.to(relationshipId).emit('deleteMessage', { messageId, type: 'everyone', message: msg });
+            io.to(relationshipId).emit('deleteMessage', { messageId, type: 'everyone', message: await prisma.message.findUnique({ where: { id: messageId } }) });
           }
         } else {
-          if (!msg.deletedFor) {
-            msg.deletedFor = [];
-          }
-          if (!msg.deletedFor.includes(user._id)) {
-            msg.deletedFor.push(user._id);
-            await msg.save();
+          let deletedFor = Array.isArray(msg.deletedFor) ? msg.deletedFor : (msg.deletedFor ? JSON.parse(msg.deletedFor) : []);
+          if (!deletedFor.includes(user.id)) {
+            deletedFor.push(user.id);
+            await prisma.message.update({
+              where: { id: messageId },
+              data: { deletedFor }
+            });
           }
           socket.emit('deleteMessage', { messageId, type: 'me' });
         }
@@ -258,24 +287,29 @@ export const initSocket = (server) => {
     // Event: editMessage
     socket.on('editMessage', async ({ messageId, text }) => {
       try {
-        const msg = await Message.findById(messageId);
+        const msg = await prisma.message.findUnique({ where: { id: messageId } });
         if (!msg) return;
-        if (msg.sender.toString() !== user._id.toString()) {
+        if (msg.senderId !== user.id) {
           socket.emit('error', { message: 'Unauthorized edit.' });
           return;
         }
 
-        msg.text = text;
-        msg.isEdited = true;
-        await msg.save();
-
-        const populatedMsg = await Message.findById(messageId)
-          .populate('sender', 'name avatar')
-          .populate('receiver', 'name avatar')
-          .populate({
-            path: 'replyTo',
-            populate: { path: 'sender', select: 'name' }
-          });
+        const populatedMsg = await prisma.message.update({
+          where: { id: messageId },
+          data: {
+            text: text,
+            isEdited: true
+          },
+          include: {
+            sender: { select: { id: true, name: true, avatar: true } },
+            receiver: { select: { id: true, name: true, avatar: true } },
+            replyTo: {
+              include: {
+                sender: { select: { id: true, name: true } }
+              }
+            }
+          }
+        });
 
         if (relationshipId) {
           io.to(relationshipId).emit('editMessage', populatedMsg);
@@ -316,7 +350,7 @@ export const initSocket = (server) => {
         socket.to(relationshipId).emit('theme_changed', {
           theme: data.theme,
           updatedBy: {
-            _id: user._id,
+            id: user.id,
             name: user.name,
             avatar: user.avatar,
           },
@@ -330,15 +364,19 @@ export const initSocket = (server) => {
       logger.info(`Socket disconnected: User ${user.name} <${user.email}>`);
       
       // Update presence flags and set lastSeen timestamp
-      user.onlineStatus = 'offline';
-      user.lastSeen = new Date();
-      await user.save();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          onlineStatus: 'offline',
+          lastSeen: new Date()
+        }
+      });
 
       if (relationshipId) {
         socket.to(relationshipId).emit('userOffline', {
-          userId: user._id,
+          userId: user.id,
           onlineStatus: 'offline',
-          lastSeen: user.lastSeen,
+          lastSeen: new Date(),
         });
       }
     });
@@ -362,7 +400,7 @@ export const getIO = () => {
  */
 export const emitToCouple = (relationshipId, event, data) => {
   if (io && relationshipId) {
-    io.to(relationshipId.toString()).emit(event, data);
+    io.to(relationshipId).emit(event, data);
   }
 };
 
@@ -373,7 +411,7 @@ export const emitToUser = async (userId, event, data) => {
   if (!io) return;
   const sockets = await io.fetchSockets();
   for (const socket of sockets) {
-    if (socket.user && socket.user._id.toString() === userId.toString()) {
+    if (socket.user && socket.user.id === userId) {
       socket.emit(event, data);
     }
   }

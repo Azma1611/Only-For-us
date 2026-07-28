@@ -96,8 +96,8 @@ export default function RegisterPage() {
         <div className="w-full max-w-md relative z-10">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 mb-6 md:mb-8">
-            <div className="w-9 h-9 rounded-xl gradient-primary flex items-center justify-center">
-              <span className="text-white text-lg">💕</span>
+            <div className="w-9 h-9 rounded-full logo-bg flex items-center justify-center">
+              <span className="text-lg">💕</span>
             </div>
             <span className="font-display font-bold text-xl gradient-text">Only For Us</span>
           </Link>

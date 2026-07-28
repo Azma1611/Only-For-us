@@ -4,7 +4,7 @@ import { calendarService } from '../../services/calendarService';
 import { backupService } from '../../services/backupService';
 import toast from 'react-hot-toast';
 import { useSyncStore } from '../../store/syncStore';
-import MoodThemeSelector from '../../components/ui/MoodThemeSelector';
+import ThemeSelector from '@/components/ui/ThemeSelector';
 
 export default function PWASettings() {
   const { isOnline, pendingSyncs, fetchSyncStatus, processQueue } = useSyncStore();
@@ -57,7 +57,7 @@ export default function PWASettings() {
                 </p>
               </div>
             </div>
-            <MoodThemeSelector />
+            <ThemeSelector />
           </section>
           
           {/* Notifications */}

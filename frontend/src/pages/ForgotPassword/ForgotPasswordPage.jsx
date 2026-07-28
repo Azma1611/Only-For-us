@@ -79,8 +79,8 @@ export default function ForgotPasswordPage() {
               {/* Header */}
               <div className="text-center">
                 <Link to="/" className="inline-flex items-center gap-2 mb-6 group">
-                  <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-                    <span className="text-white text-sm">💕</span>
+                  <div className="w-8 h-8 rounded-full logo-bg flex items-center justify-center">
+                    <span className="text-md">💕</span>
                   </div>
                   <span className="font-display font-bold text-md gradient-text">Only For Us</span>
                 </Link>

@@ -51,7 +51,7 @@ export default function GalleryWorkspace() {
               onClick={() => setFilter(f)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
                 filter === f 
-                  ? 'bg-purple-500 text-white shadow-lg' 
+                  ? 'bg-[var(--color-primary)] text-white shadow-[0_0_15px_var(--color-primary-50)]' 
                   : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-gray-200'
               }`}
             >
@@ -82,8 +82,9 @@ export default function GalleryWorkspace() {
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.2 }}
-                className="relative group rounded-2xl overflow-hidden bg-white/5 border border-white/10 break-inside-avoid"
+                whileHover={{ scale: 1.03, rotate: Math.random() > 0.5 ? 1 : -1, zIndex: 10, y: -5 }}
+                transition={{ duration: 0.3 }}
+                className="relative group rounded-[24px] overflow-hidden bg-[var(--glass-bg)] border border-[var(--glass-border)] break-inside-avoid shadow-[0_8px_32px_rgba(0,0,0,0.1)] backdrop-blur-md"
               >
                 {item.mediaType === 'video' ? (
                   <video src={item.mediaUrl} className="w-full object-cover" controls preload="metadata" />
@@ -98,7 +99,7 @@ export default function GalleryWorkspace() {
                   <div className="flex gap-2 justify-between">
                     <button 
                       onClick={() => handleToggleFavorite(item)}
-                      className={`p-2 rounded-full backdrop-blur-md transition-colors ${item.favorite ? 'bg-pink-500/20 text-pink-400' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                      className={`p-2 rounded-full backdrop-blur-md transition-colors ${item.favorite ? 'bg-[var(--color-primary)]/40 text-white shadow-[0_0_10px_var(--color-primary-50)]' : 'bg-white/10 text-white hover:bg-white/20'}`}
                     >
                       <Heart className="w-4 h-4" fill={item.favorite ? "currentColor" : "none"} />
                     </button>
@@ -226,3 +227,4 @@ function UploadModal({ onClose, isUploading, setIsUploading, albums }) {
     </div>
   );
 }
+

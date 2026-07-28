@@ -1,6 +1,4 @@
-import User from '../models/User.js';
-import OTP from '../models/OTP.js';
-import Session from '../models/Session.js';
+import prisma from '../database/connection.js';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../services/jwt.service.js';
 import { createOTP, verifyOTP } from '../services/otp.service.js';
 import { sendOTPEmail, sendPasswordResetEmail, sendPasswordChangedEmail, sendWelcomeEmail } from '../services/email.service.js';
@@ -8,6 +6,7 @@ import { generateInviteCode } from '../utils/generateInviteCode.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import logger from '../utils/logger.js';
 import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 
 /**
  * Parses browser details from user-agent string.
@@ -36,49 +35,65 @@ const parseDevice = (ua) => {
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, username } = req.body;
+    logger.info('\n================ REGISTER FLOW ================');
+    logger.info('Received register request');
+    const { name, email, password } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ success: false, message: 'name is required' });
+    }
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'email is required' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ success: false, message: 'password minimum 8 characters' });
+    }
 
     // Check if user exists
-    const emailExists = await User.findOne({ email });
-    if (emailExists) {
-      return sendError(res, 'An account already exists with this email address.', 400);
-    }
+    let user = await prisma.user.findUnique({ where: { email } });
 
-    if (username) {
-      const usernameExists = await User.findOne({ username });
-      if (usernameExists) {
-        return sendError(res, 'This username is already taken.', 400);
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    if (user) {
+      if (user.emailVerified) {
+        return res.status(400).json({ success: false, message: 'Email already exists' });
+      } else {
+        logger.info('User exists but not verified, updating user...');
+        user = await prisma.user.update({
+          where: { email },
+          data: { name, password: hashedPassword }
+        });
+        logger.info(`User updated: ${user.id}`);
       }
+    } else {
+      logger.info('Creating user...');
+      // Save the user in MySQL using Prisma
+      user = await prisma.user.create({
+        data: {
+          name,
+          email,
+          password: hashedPassword,
+        }
+      });
+      logger.info(`User created: ${user.id}`);
     }
 
-    // Generate custom unique pairing code
-    let inviteCode = generateInviteCode();
-    let codeExists = await User.findOne({ invitationCode: inviteCode });
-    while (codeExists) {
-      inviteCode = generateInviteCode();
-      codeExists = await User.findOne({ invitationCode: inviteCode });
-    }
+    logger.info('Generating OTP...');
+    const purpose = 'verification';
+    const otp = await createOTP(email, purpose);
 
-    // Create unverified user account
-    const user = await User.create({
-      name,
-      email,
-      password,
-      username: username || undefined,
-      invitationCode: inviteCode,
-      emailVerified: false,
-    });
-
-    logger.info(`User registered: ${user.name} <${user.email}>`);
-
-    // Generate OTP & email it
-    const otp = await createOTP(email, 'verification');
+    logger.info('Sending email...');
     await sendOTPEmail(email, name, otp);
 
-    return sendSuccess(res, 'Registration successful! Verification code sent to your email.', {
-      email: user.email,
-    }, 201);
+    logger.info('Registration completed');
+    logger.info('======================\n');
+    
+    // Return a success response
+    return res.status(201).json({ success: true, message: 'User registered successfully.' });
   } catch (error) {
+    logger.error('Registration failed:', error);
     next(error);
   }
 };
@@ -90,12 +105,16 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email }).populate('relationshipId');
+    const user = await prisma.user.findUnique({ 
+      where: { email },
+      include: { relationship: true }
+    });
+    
     if (!user) {
       return sendError(res, 'Invalid email or password credentials.', 401);
     }
 
-    const isMatch = await user.comparePassword(password);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return sendError(res, 'Invalid email or password credentials.', 401);
     }
@@ -111,29 +130,35 @@ export const login = async (req, res, next) => {
     }
 
     // Sign Access and Refresh JWTs
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const accessToken = generateAccessToken(user.id);
+    const refreshToken = generateRefreshToken(user.id);
 
     // Save session logs (multi-device tracking support)
     const ua = req.headers['user-agent'] || 'unknown';
     const browser = parseBrowser(ua);
     const device = parseDevice(ua);
-    const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
+    const ipAddress = req.ip || req.socket?.remoteAddress || 'unknown';
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days matching token lifespan
 
-    await Session.create({
-      user: user._id,
-      refreshToken,
-      device,
-      browser,
-      ipAddress,
-      expiresAt,
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        device,
+        browser,
+        ipAddress,
+        expiresAt,
+      }
     });
 
     logger.info(`User logged in: ${user.name} <${user.email}>`);
 
+    // Remove password from user object before sending
+    const safeUser = { ...user };
+    delete safeUser.password;
+
     return sendSuccess(res, 'Login completed successfully.', {
-      user,
+      user: safeUser,
       accessToken,
       refreshToken,
     });
@@ -150,7 +175,9 @@ export const logout = async (req, res, next) => {
     const { refreshToken } = req.body;
     if (refreshToken) {
       // Remove specific active session records matching token
-      await Session.deleteOne({ refreshToken });
+      await prisma.session.deleteMany({ 
+        where: { refreshToken }
+      });
     }
     return sendSuccess(res, 'Logout completed successfully.');
   } catch (error) {
@@ -168,7 +195,7 @@ export const sendOTP = async (req, res, next) => {
       return sendError(res, 'Email and purpose fields are required.', 400);
     }
 
-    const user = await User.findOne({ email });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return sendError(res, 'User account matching this email was not found.', 404);
     }
@@ -192,7 +219,7 @@ export const verifyOTPEndpoint = async (req, res, next) => {
       return sendError(res, 'Email, OTP code, and purpose fields are required.', 400);
     }
 
-    const user = await User.findOne({ email });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return sendError(res, 'User account matching this email was not found.', 404);
     }
@@ -204,26 +231,33 @@ export const verifyOTPEndpoint = async (req, res, next) => {
 
     // If verification was for registering, set account as emailVerified
     if (purpose === 'verification') {
-      user.emailVerified = true;
-      await user.save();
-      await sendWelcomeEmail(user.email, user.name);
+      const updatedUser = await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerified: true }
+      });
+      await sendWelcomeEmail(updatedUser.email, updatedUser.name);
 
       // Sign tokens to auto-login verified users
-      const accessToken = generateAccessToken(user._id);
-      const refreshToken = generateRefreshToken(user._id);
+      const accessToken = generateAccessToken(updatedUser.id);
+      const refreshToken = generateRefreshToken(updatedUser.id);
 
       const ua = req.headers['user-agent'] || 'unknown';
-      await Session.create({
-        user: user._id,
-        refreshToken,
-        device: parseDevice(ua),
-        browser: parseBrowser(ua),
-        ipAddress: req.ip || 'unknown',
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      await prisma.session.create({
+        data: {
+          userId: updatedUser.id,
+          refreshToken,
+          device: parseDevice(ua),
+          browser: parseBrowser(ua),
+          ipAddress: req.ip || 'unknown',
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        }
       });
 
+      const safeUser = { ...updatedUser };
+      delete safeUser.password;
+
       return sendSuccess(res, 'Account verified and activated successfully!', {
-        user,
+        user: safeUser,
         accessToken,
         refreshToken,
       });
@@ -245,7 +279,7 @@ export const resendOTP = async (req, res, next) => {
       return sendError(res, 'Email and purpose fields are required.', 400);
     }
 
-    const user = await User.findOne({ email });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return sendError(res, 'User account matching this email was not found.', 404);
     }
@@ -266,7 +300,7 @@ export const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
 
-    const user = await User.findOne({ email });
+    const user = await prisma.user.findUnique({ where: { email } });
     // Secure design: return success state even if account is not found to prevent user enumeration
     const genericSuccess = 'If an account matches that email, a password reset link has been dispatched.';
     if (!user) {
@@ -276,14 +310,21 @@ export const forgotPassword = async (req, res, next) => {
     // Generate random token for reset URL link
     const resetToken = crypto.randomBytes(32).toString('hex');
     
+    // Hash token for db
+    const salt = await bcrypt.genSalt(10);
+    const hashedToken = await bcrypt.hash(resetToken, salt);
+    
     // Save to OTP model as token reset
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-    await OTP.deleteMany({ email, purpose: 'reset_password' });
-    await OTP.create({
-      email,
-      otp: resetToken,
-      purpose: 'reset_password',
-      expiresAt,
+    await prisma.oTP.deleteMany({ where: { email, purpose: 'reset_password' } });
+    
+    await prisma.oTP.create({
+      data: {
+        email,
+        otp: hashedToken,
+        purpose: 'reset_password',
+        expiresAt,
+      }
     });
 
     const clientUrl = process.env.FRONTEND_URL;
@@ -304,35 +345,42 @@ export const resetPassword = async (req, res, next) => {
   try {
     const { token, email, password } = req.body;
 
-    const otpRecord = await OTP.findOne({
-      email,
-      purpose: 'reset_password',
-      expiresAt: { $gt: new Date() },
+    const otpRecord = await prisma.oTP.findFirst({
+      where: {
+        email,
+        purpose: 'reset_password',
+        expiresAt: { gt: new Date() },
+      }
     });
 
     if (!otpRecord) {
       return sendError(res, 'Invalid or expired password reset token.', 400);
     }
 
-    const isMatch = await otpRecord.compareOTP(token);
+    const isMatch = await bcrypt.compare(token, otpRecord.otp);
     if (!isMatch) {
       return sendError(res, 'Invalid or expired password reset token.', 400);
     }
 
     // Reset password
-    const user = await User.findOne({ email });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return sendError(res, 'Account not found.', 404);
     }
 
-    user.password = password;
-    await user.save();
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword }
+    });
 
     // Clean up OTP token
-    await OTP.deleteOne({ _id: otpRecord._id });
+    await prisma.oTP.delete({ where: { id: otpRecord.id } });
 
     // Invalidate all active sessions for security
-    await Session.deleteMany({ user: user._id });
+    await prisma.session.deleteMany({ where: { userId: user.id } });
 
     await sendPasswordChangedEmail(email, user.name);
 
@@ -352,7 +400,7 @@ export const refreshToken = async (req, res, next) => {
       return sendError(res, 'Refresh token is required.', 400);
     }
 
-    const savedSession = await Session.findOne({ refreshToken: clientToken });
+    const savedSession = await prisma.session.findUnique({ where: { refreshToken: clientToken } });
     if (!savedSession) {
       return sendError(res, 'Session expired or invalid.', 401);
     }
@@ -362,31 +410,37 @@ export const refreshToken = async (req, res, next) => {
     try {
       decoded = verifyRefreshToken(clientToken);
     } catch (err) {
-      await Session.deleteOne({ _id: savedSession._id });
+      await prisma.session.delete({ where: { id: savedSession.id } });
       return sendError(res, 'Invalid refresh token.', 401);
     }
 
     // Token Rotation logic: delete old session token
-    await Session.deleteOne({ _id: savedSession._id });
+    await prisma.session.delete({ where: { id: savedSession.id } });
 
-    const user = await User.findById(decoded.id).populate('relationshipId');
+    const user = await prisma.user.findUnique({ 
+      where: { id: decoded.id },
+      include: { relationship: true }
+    });
+    
     if (!user) {
       return sendError(res, 'User account not found.', 401);
     }
 
     // Sign new pair of tokens
-    const newAccessToken = generateAccessToken(user._id);
-    const newRefreshToken = generateRefreshToken(user._id);
+    const newAccessToken = generateAccessToken(user.id);
+    const newRefreshToken = generateRefreshToken(user.id);
 
     // Save rotated session log
     const ua = req.headers['user-agent'] || 'unknown';
-    await Session.create({
-      user: user._id,
-      refreshToken: newRefreshToken,
-      device: parseDevice(ua),
-      browser: parseBrowser(ua),
-      ipAddress: req.ip || 'unknown',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken: newRefreshToken,
+        device: parseDevice(ua),
+        browser: parseBrowser(ua),
+        ipAddress: req.ip || 'unknown',
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      }
     });
 
     return sendSuccess(res, 'Token rotation successful.', {
@@ -403,8 +457,16 @@ export const refreshToken = async (req, res, next) => {
  */
 export const getMe = async (req, res, next) => {
   try {
-    // User already attached via protect middleware
-    const user = await User.findById(req.user._id).populate('relationshipId');
+    // User already attached via protect middleware, but let's fetch fresh
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      include: { relationship: true }
+    });
+    
+    if (user) {
+      delete user.password;
+    }
+    
     return sendSuccess(res, 'User profile fetched.', { user });
   } catch (error) {
     next(error);

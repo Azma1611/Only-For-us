@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Image as ImageIcon, Heart, Flag } from 'lucide-react';
+import { Clock, Image as ImageIcon, Heart, Flag, X } from 'lucide-react';
 import useMemoriesStore from '@/store/memoriesStore';
+import memoriesService from '@/services/memoriesService';
+import toast from 'react-hot-toast';
+import Button from '@/components/ui/Button';
 import TimelineWorkspace from './workspaces/TimelineWorkspace';
 import GalleryWorkspace from './workspaces/GalleryWorkspace';
 import LettersWorkspace from './workspaces/LettersWorkspace';
@@ -16,6 +19,7 @@ const TABS = [
 
 export default function MemoriesPage() {
   const [activeTab, setActiveTab] = useState('timeline');
+  const [timeCapsuleOpen, setTimeCapsuleOpen] = useState(false);
   const { fetchMemories, fetchAlbums, fetchLoveLetters, fetchMilestones } = useMemoriesStore();
 
   useEffect(() => {
@@ -28,10 +32,19 @@ export default function MemoriesPage() {
   return (
     <div className="h-full flex flex-col pt-16 md:pt-0">
       {/* Header & Navigation */}
-      <div className="px-4 md:px-8 pt-6 pb-4 shrink-0 bg-dark/50 backdrop-blur-md sticky top-0 z-20 border-b border-white/5">
-        <h1 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent mb-4">
-          Memories & Scrapbook
-        </h1>
+      <div className="px-4 md:px-8 pt-6 pb-4 shrink-0 bg-[var(--glass-bg)] backdrop-blur-3xl sticky top-0 z-20 border-b border-[var(--glass-border)]">
+        <div className="flex justify-between items-center mb-4">
+          <h1 className="text-2xl md:text-3xl font-display font-bold text-white">
+            Memories & Scrapbook
+          </h1>
+          <button
+            onClick={() => setTimeCapsuleOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-medium transition-all duration-300 bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)] hover:text-white shadow-[0_0_15px_var(--color-primary-50)]"
+          >
+            <Clock className="w-4 h-4" />
+            Time Capsule
+          </button>
+        </div>
         
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none snap-x">
           {TABS.map((tab) => {
@@ -44,7 +57,7 @@ export default function MemoriesPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 whitespace-nowrap snap-start shrink-0 ${
                   isActive 
-                    ? 'bg-purple-500/20 text-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.1)] border border-purple-500/20'
+                    ? 'bg-[var(--color-primary)]/20 text-[var(--color-primary)] shadow-[0_0_15px_var(--color-primary-50)] border border-[var(--color-primary)]/30'
                     : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-gray-200 border border-transparent'
                 }`}
               >
@@ -74,6 +87,89 @@ export default function MemoriesPage() {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {timeCapsuleOpen && (
+          <TimeCapsuleModal onClose={() => setTimeCapsuleOpen(false)} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
+
+function TimeCapsuleModal({ onClose }) {
+  const [isUploading, setIsUploading] = useState(false);
+  const [title, setTitle] = useState('');
+  const [unlockDate, setUnlockDate] = useState('');
+
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!title || !unlockDate) return toast.error('Title and Unlock Date are required');
+    
+    setIsUploading(true);
+    try {
+      const data = { title, unlockDate, mediaType: 'text' };
+      await memoriesService.createMemory(data);
+      toast.success('Time Capsule buried safely!');
+      onClose();
+    } catch (err) {
+      toast.error('Failed to create Time Capsule');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        className="bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-3xl w-full max-w-md overflow-hidden shadow-2xl backdrop-blur-3xl"
+      >
+        <div className="flex items-center justify-between p-6 border-b border-[var(--glass-border)]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/20 flex items-center justify-center text-[var(--color-primary)]">
+              <Clock className="w-5 h-5" />
+            </div>
+            <h3 className="text-xl font-display font-bold text-white">Bury Time Capsule</h3>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full text-gray-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <form onSubmit={handleUpload} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm text-gray-400 mb-2 font-medium">Memory Title</label>
+            <input 
+              type="text" 
+              value={title} 
+              onChange={e => setTitle(e.target.value)}
+              className="w-full bg-[var(--bg-elevated)]/50 border border-[var(--border-color)] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-primary)]"
+              placeholder="A message for our 5th anniversary..."
+              required
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm text-gray-400 mb-2 font-medium">Unlock Date</label>
+            <input 
+              type="date" 
+              value={unlockDate} 
+              onChange={e => setUnlockDate(e.target.value)}
+              className="w-full bg-[var(--bg-elevated)]/50 border border-[var(--border-color)] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-primary)]"
+              required
+            />
+            <p className="text-xs text-[var(--color-primary)] mt-2">This memory will be locked until the date you choose!</p>
+          </div>
+          
+          <Button type="submit" className="w-full mt-6 py-4 rounded-xl font-bold bg-[var(--color-primary)] hover:opacity-90" disabled={isUploading}>
+            {isUploading ? 'Burying...' : 'Bury Time Capsule'}
+          </Button>
+        </form>
+      </motion.div>
+    </div>
+  );
+}
+

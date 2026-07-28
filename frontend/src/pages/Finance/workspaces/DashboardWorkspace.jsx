@@ -33,52 +33,52 @@ export default function DashboardWorkspace() {
     <div className="space-y-6">
       {/* Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-6 bg-gradient-to-br from-indigo-500 to-purple-600 text-white border-0 shadow-lg shadow-indigo-500/20">
+        <Card className="p-6 bg-[var(--color-primary)]/20 text-white border border-[var(--color-primary)]/30 shadow-[0_0_20px_var(--color-primary-50)]">
           <div className="flex items-start justify-between">
             <div>
               <p className="text-white/80 text-sm font-medium">Net Monthly Savings</p>
               <h3 className="text-3xl font-bold mt-2">${summary.monthly.savings.toLocaleString()}</h3>
             </div>
-            <div className="p-3 bg-white/20 rounded-xl">
+            <div className="p-3 bg-[var(--color-primary)]/40 rounded-xl">
               <Wallet className="w-6 h-6 text-white" />
             </div>
           </div>
         </Card>
         
-        <Card className="p-6 hover:border-[var(--color-success)] transition-colors">
+        <Card className="p-6 hover:border-[var(--color-primary)]/50 transition-colors">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[var(--text-secondary)] text-sm font-medium">Monthly Income</p>
-              <h3 className="text-2xl font-bold text-[var(--text-primary)] mt-2">${summary.monthly.income.toLocaleString()}</h3>
+              <p className="text-gray-400 text-sm font-medium">Monthly Income</p>
+              <h3 className="text-2xl font-bold text-white mt-2">${summary.monthly.income.toLocaleString()}</h3>
             </div>
-            <div className="p-3 bg-[var(--color-success-50)] text-[var(--color-success)] rounded-xl">
+            <div className="p-3 bg-green-500/20 text-green-400 rounded-xl shadow-[0_0_10px_rgba(34,197,94,0.2)]">
               <ArrowUpRight className="w-6 h-6" />
             </div>
           </div>
         </Card>
 
-        <Card className="p-6 hover:border-[var(--color-error)] transition-colors">
+        <Card className="p-6 hover:border-[var(--color-primary)]/50 transition-colors">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[var(--text-secondary)] text-sm font-medium">Monthly Expense</p>
-              <h3 className="text-2xl font-bold text-[var(--text-primary)] mt-2">${summary.monthly.expense.toLocaleString()}</h3>
+              <p className="text-gray-400 text-sm font-medium">Monthly Expense</p>
+              <h3 className="text-2xl font-bold text-white mt-2">${summary.monthly.expense.toLocaleString()}</h3>
             </div>
-            <div className="p-3 bg-[var(--color-error-50)] text-[var(--color-error)] rounded-xl">
+            <div className="p-3 bg-red-500/20 text-red-400 rounded-xl shadow-[0_0_10px_rgba(239,68,68,0.2)]">
               <ArrowDownRight className="w-6 h-6" />
             </div>
           </div>
         </Card>
 
-        <Card className="p-6 hover:border-[var(--color-warning)] transition-colors">
+        <Card className="p-6 hover:border-[var(--color-primary)]/50 transition-colors">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[var(--text-secondary)] text-sm font-medium">Shared Balance</p>
-              <h3 className="text-2xl font-bold text-[var(--text-primary)] mt-2">
+              <p className="text-gray-400 text-sm font-medium">Shared Balance</p>
+              <h3 className="text-2xl font-bold text-white mt-2">
                 {summary.settlement.p1Balance > 0 ? `+${summary.settlement.p1Balance}` : summary.settlement.p1Balance}
               </h3>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">If +, partner owes you.</p>
+              <p className="text-xs text-gray-500 mt-1">If +, partner owes you.</p>
             </div>
-            <div className="p-3 bg-[var(--color-warning-50)] text-[var(--color-warning)] rounded-xl">
+            <div className="p-3 bg-blue-500/20 text-blue-400 rounded-xl shadow-[0_0_10px_rgba(59,130,246,0.2)]">
               <DollarSign className="w-6 h-6" />
             </div>
           </div>
@@ -142,3 +142,4 @@ export default function DashboardWorkspace() {
     </div>
   );
 }
+

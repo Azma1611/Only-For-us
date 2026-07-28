@@ -1,5 +1,4 @@
-import Relationship from '../models/Relationship.js';
-import User from '../models/User.js';
+import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { sendInvitationAcceptedEmail } from '../services/email.service.js';
 import { emitToCouple } from '../socket/socket.js';
@@ -17,16 +16,19 @@ export const createRelationship = async (req, res, next) => {
     }
 
     // Initialize relationship space as pending
-    const relationship = await Relationship.create({
-      relationshipName: `${user.name}'s Couple Space`,
-      partnerOne: user._id,
-      relationshipStatus: 'pending',
+    const relationship = await prisma.relationship.create({
+      data: {
+        sharedTheme: 'normal',
+        partnerOneId: user.id,
+      }
     });
 
-    user.relationshipId = relationship._id;
-    await user.save();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { relationshipId: relationship.id }
+    });
 
-    logger.info(`Relationship space initiated: ID ${relationship._id} by user ${user.name}`);
+    logger.info(`Relationship space initiated: ID ${relationship.id} by user ${user.name}`);
 
     return sendSuccess(res, 'Relationship space initiated successfully. Awaiting partner join.', {
       relationship,
@@ -52,21 +54,25 @@ export const joinRelationship = async (req, res, next) => {
       return sendError(res, 'You are already in an active relationship.', 400);
     }
 
-    // Find partner holding target code
-    const inviter = await User.findOne({ invitationCode: inviteCode.trim().toUpperCase() });
-    
-    if (!inviter) {
+    // Find invite code in db
+    const invite = await prisma.inviteCode.findUnique({
+      where: { code: inviteCode.trim().toUpperCase() },
+      include: { creator: true }
+    });
+
+    if (!invite) {
       return sendError(res, 'Invalid invitation code.', 400);
     }
+    
+    const inviter = invite.creator;
 
-    if (inviter._id.toString() === joiner._id.toString()) {
+    if (inviter.id === joiner.id) {
       return sendError(res, 'You cannot join using your own invitation code.', 400);
     }
 
     if (inviter.relationshipId) {
-      // Check if inviter is in an active pairing or has a pending slot
-      const existingRel = await Relationship.findById(inviter.relationshipId);
-      if (existingRel && existingRel.partnerTwo) {
+      const existingRel = await prisma.relationship.findUnique({ where: { id: inviter.relationshipId } });
+      if (existingRel && existingRel.partnerTwoId) {
         return sendError(res, 'The owner of this invitation code is already in a full relationship.', 400);
       }
     }
@@ -74,35 +80,31 @@ export const joinRelationship = async (req, res, next) => {
     let relationship;
 
     if (inviter.relationshipId) {
-      // If inviter already created a pending space, update it
-      relationship = await Relationship.findById(inviter.relationshipId);
-      relationship.partnerTwo = joiner._id;
-      relationship.relationshipStatus = 'active';
-      relationship.relationshipName = `${inviter.name} & ${joiner.name}'s Space`;
-      await relationship.save();
+      relationship = await prisma.relationship.update({
+        where: { id: inviter.relationshipId },
+        data: { partnerTwoId: joiner.id }
+      });
     } else {
-      // Create new relationship
-      relationship = await Relationship.create({
-        relationshipName: `${inviter.name} & ${joiner.name}'s Space`,
-        partnerOne: inviter._id,
-        partnerTwo: joiner._id,
-        relationshipStatus: 'active',
+      relationship = await prisma.relationship.create({
+        data: {
+          sharedTheme: 'normal',
+          partnerOneId: inviter.id,
+          partnerTwoId: joiner.id,
+        }
       });
     }
 
     // Bind relationshipId to both user accounts
-    inviter.relationshipId = relationship._id;
-    joiner.relationshipId = relationship._id;
-    await inviter.save();
-    await joiner.save();
+    await prisma.user.update({ where: { id: inviter.id }, data: { relationshipId: relationship.id, partnerId: joiner.id } });
+    await prisma.user.update({ where: { id: joiner.id }, data: { relationshipId: relationship.id, partnerId: inviter.id } });
 
-    logger.info(`Relationship linked: ID ${relationship._id} between ${inviter.name} and ${joiner.name}`);
+    logger.info(`Relationship linked: ID ${relationship.id} between ${inviter.name} and ${joiner.name}`);
 
     // Email inviter about successful connect
     await sendInvitationAcceptedEmail(inviter.email, inviter.name, joiner.name);
 
     // Broadcast live dashboard join event via Socket room
-    emitToCouple(relationship._id, 'partner_joined', {
+    emitToCouple(relationship.id, 'partner_joined', {
       relationship,
       partner: joiner,
     });
@@ -124,9 +126,13 @@ export const getRelationship = async (req, res, next) => {
       return sendSuccess(res, 'No active relationship space connected.', { relationship: null });
     }
 
-    const relationship = await Relationship.findById(req.user.relationshipId)
-      .populate('partnerOne', '-password')
-      .populate('partnerTwo', '-password');
+    const relationship = await prisma.relationship.findUnique({
+      where: { id: req.user.relationshipId },
+      include: {
+        partnerOne: { select: { id: true, name: true, email: true, username: true, avatar: true } },
+        partnerTwo: { select: { id: true, name: true, email: true, username: true, avatar: true } },
+      }
+    });
 
     return sendSuccess(res, 'Relationship details fetched successfully.', { relationship });
   } catch (error) {
@@ -143,7 +149,7 @@ export const updateRelationship = async (req, res, next) => {
       return sendError(res, 'You must be in a relationship to update shared settings.', 400);
     }
 
-    const allowedUpdates = ['relationshipName', 'anniversary', 'sharedTheme'];
+    const allowedUpdates = ['anniversary', 'theme'];
     const updates = {};
 
     for (const key of allowedUpdates) {
@@ -152,16 +158,15 @@ export const updateRelationship = async (req, res, next) => {
       }
     }
 
-    const relationship = await Relationship.findByIdAndUpdate(
-      req.user.relationshipId,
-      { $set: updates },
-      { new: true, runValidators: true }
-    );
+    const relationship = await prisma.relationship.update({
+      where: { id: req.user.relationshipId },
+      data: updates
+    });
 
     // Emit updated space specs to couples via sockets
     emitToCouple(req.user.relationshipId, 'relationship_updated', { relationship });
 
-    logger.info(`Relationship settings updated: ID ${relationship._id}`);
+    logger.info(`Relationship settings updated: ID ${relationship.id}`);
 
     return sendSuccess(res, 'Relationship settings updated successfully.', { relationship });
   } catch (error) {

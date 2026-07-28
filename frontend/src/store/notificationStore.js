@@ -6,7 +6,15 @@ export const useNotificationStore = create((set, get) => ({
   notifications: [],
   unreadCount: 0,
   loading: false,
+  muted: false,
   
+  toggleMute: () => set((state) => ({ muted: !state.muted })),
+  
+  clearUnread: () => {
+    // Optionally you can call get().markAllAsRead() here, or just reset UI
+    set({ unreadCount: 0 });
+  },
+
   fetchNotifications: async () => {
     try {
       set({ loading: true });

@@ -1,11 +1,4 @@
-import Expense from '../models/Expense.js';
-import Income from '../models/Income.js';
-import Budget from '../models/Budget.js';
-import SavingsGoal from '../models/SavingsGoal.js';
-import Bill from '../models/Bill.js';
-import Subscription from '../models/Subscription.js';
-import Settlement from '../models/Settlement.js';
-import Relationship from '../models/Relationship.js';
+import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { emitToCouple } from '../socket/socket.js';
 
@@ -17,7 +10,11 @@ export const getFinanceSummary = async (req, res, next) => {
     const relationshipId = req.user.relationshipId;
     if (!relationshipId) return sendError(res, 'Relationship not found.', 400);
 
-    const rel = await Relationship.findById(relationshipId);
+    const rel = await prisma.relationship.findUnique({
+      where: { id: relationshipId }
+    });
+
+    if (!rel) return sendError(res, 'Relationship not found.', 404);
 
     // Get current month boundaries
     const date = new Date();
@@ -25,31 +22,47 @@ export const getFinanceSummary = async (req, res, next) => {
     const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
 
     // Month stats
-    const expenses = await Expense.find({ relationshipId, date: { $gte: firstDay, $lte: lastDay } });
-    const incomes = await Income.find({ relationshipId, date: { $gte: firstDay, $lte: lastDay } });
+    const expenses = await prisma.expense.findMany({
+      where: {
+        relationshipId,
+        date: { gte: firstDay, lte: lastDay }
+      }
+    });
+
+    const incomes = await prisma.income.findMany({
+      where: {
+        relationshipId,
+        date: { gte: firstDay, lte: lastDay }
+      }
+    });
 
     const totalIncome = incomes.reduce((acc, val) => acc + val.amount, 0);
     const totalExpense = expenses.reduce((acc, val) => acc + val.amount, 0);
     const savings = totalIncome - totalExpense;
 
     // All-time shared expenses for Settlement logic
-    const allSharedExpenses = await Expense.find({ relationshipId, shared: true });
+    const allSharedExpenses = await prisma.expense.findMany({
+      where: { relationshipId, shared: true }
+    });
     
     let p1Total = 0;
     let p2Total = 0;
 
     for (const exp of allSharedExpenses) {
-      if (exp.paidBy.toString() === rel.partnerOne.toString()) p1Total += exp.amount;
-      else if (rel.partnerTwo && exp.paidBy.toString() === rel.partnerTwo.toString()) p2Total += exp.amount;
+      if (exp.paidById === rel.partnerOneId) p1Total += exp.amount;
+      else if (rel.partnerTwoId && exp.paidById === rel.partnerTwoId) p2Total += exp.amount;
     }
 
-    const allSettlements = await Settlement.find({ relationshipId, status: 'completed' });
+    const allSettlements = await prisma.settlement.findMany({
+      where: { relationshipId, status: 'completed' }
+    });
+    
     let p1Settled = 0;
     let p2Settled = 0;
 
     for (const s of allSettlements) {
-      if (s.fromUser.toString() === rel.partnerOne.toString()) p1Settled += s.amount;
-      else if (rel.partnerTwo && s.fromUser.toString() === rel.partnerTwo.toString()) p2Settled += s.amount;
+      if (s.fromUserId === rel.partnerOneId) p1Settled += s.amount;
+      else if (rel.partnerTwoId && s.fromUserId === rel.partnerTwoId) p2Settled += s.amount;
     }
 
     const totalShared = p1Total + p2Total;
@@ -75,28 +88,64 @@ export const getFinanceSummary = async (req, res, next) => {
    =================================================================== */
 export const getExpenses = async (req, res, next) => {
   try {
-    const expenses = await Expense.find({ relationshipId: req.user.relationshipId }).populate('paidBy', 'name avatar').sort({ date: -1 });
+    const expenses = await prisma.expense.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      include: { paidBy: { select: { id: true, name: true, avatar: true } } },
+      orderBy: { date: 'desc' }
+    });
     return sendSuccess(res, 'Expenses fetched.', { expenses });
   } catch (error) { next(error); }
 };
 
 export const createExpense = async (req, res, next) => {
   try {
-    const expense = await Expense.create({
-      ...req.body,
-      relationshipId: req.user.relationshipId,
-      paidBy: req.user._id,
+    const { amount, category, date, description, shared, splitPercentage, receiptImage, notes } = req.body;
+    
+    const expense = await prisma.expense.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        paidById: req.user.id,
+        amount: Number(amount),
+        category,
+        date: date ? new Date(date) : undefined,
+        description,
+        shared,
+        splitPercentage: splitPercentage ? Number(splitPercentage) : undefined,
+        receiptImage,
+        notes
+      },
+      include: { paidBy: { select: { id: true, name: true, avatar: true } } }
     });
-    const populated = await expense.populate('paidBy', 'name avatar');
-    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'expense', action: 'create', data: populated });
-    return sendSuccess(res, 'Expense logged.', { expense: populated }, 201);
+    
+    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'expense', action: 'create', data: expense });
+    return sendSuccess(res, 'Expense logged.', { expense }, 201);
   } catch (error) { next(error); }
 };
 
 export const updateExpense = async (req, res, next) => {
   try {
-    const expense = await Expense.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true }).populate('paidBy', 'name avatar');
+    let expense = await prisma.expense.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!expense) return sendError(res, 'Expense not found.', 404);
+
+    const { amount, category, date, description, shared, splitPercentage, receiptImage, notes } = req.body;
+
+    expense = await prisma.expense.update({
+      where: { id: req.params.id },
+      data: {
+        amount: amount !== undefined ? Number(amount) : undefined,
+        category,
+        date: date ? new Date(date) : undefined,
+        description,
+        shared,
+        splitPercentage: splitPercentage !== undefined ? Number(splitPercentage) : undefined,
+        receiptImage,
+        notes
+      },
+      include: { paidBy: { select: { id: true, name: true, avatar: true } } }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'expense', action: 'update', data: expense });
     return sendSuccess(res, 'Expense updated.', { expense });
   } catch (error) { next(error); }
@@ -104,8 +153,13 @@ export const updateExpense = async (req, res, next) => {
 
 export const deleteExpense = async (req, res, next) => {
   try {
-    const expense = await Expense.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const expense = await prisma.expense.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!expense) return sendError(res, 'Expense not found.', 404);
+
+    await prisma.expense.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'expense', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Expense deleted.');
   } catch (error) { next(error); }
@@ -116,24 +170,62 @@ export const deleteExpense = async (req, res, next) => {
    =================================================================== */
 export const getIncomes = async (req, res, next) => {
   try {
-    const incomes = await Income.find({ relationshipId: req.user.relationshipId }).populate('addedBy', 'name avatar').sort({ date: -1 });
+    const incomes = await prisma.income.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      include: { addedBy: { select: { id: true, name: true, avatar: true } } },
+      orderBy: { date: 'desc' }
+    });
     return sendSuccess(res, 'Incomes fetched.', { incomes });
   } catch (error) { next(error); }
 };
 
 export const createIncome = async (req, res, next) => {
   try {
-    const income = await Income.create({ ...req.body, relationshipId: req.user.relationshipId, addedBy: req.user._id });
-    const populated = await income.populate('addedBy', 'name avatar');
-    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'income', action: 'create', data: populated });
-    return sendSuccess(res, 'Income logged.', { income: populated }, 201);
+    const { amount, category, date, description, recurring, notes, attachments } = req.body;
+    
+    const income = await prisma.income.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        addedById: req.user.id,
+        amount: Number(amount),
+        category,
+        date: date ? new Date(date) : undefined,
+        description,
+        recurring,
+        notes,
+        attachments
+      },
+      include: { addedBy: { select: { id: true, name: true, avatar: true } } }
+    });
+    
+    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'income', action: 'create', data: income });
+    return sendSuccess(res, 'Income logged.', { income }, 201);
   } catch (error) { next(error); }
 };
 
 export const updateIncome = async (req, res, next) => {
   try {
-    const income = await Income.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true }).populate('addedBy', 'name avatar');
+    let income = await prisma.income.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!income) return sendError(res, 'Income not found.', 404);
+
+    const { amount, category, date, description, recurring, notes, attachments } = req.body;
+
+    income = await prisma.income.update({
+      where: { id: req.params.id },
+      data: {
+        amount: amount !== undefined ? Number(amount) : undefined,
+        category,
+        date: date ? new Date(date) : undefined,
+        description,
+        recurring,
+        notes,
+        attachments
+      },
+      include: { addedBy: { select: { id: true, name: true, avatar: true } } }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'income', action: 'update', data: income });
     return sendSuccess(res, 'Income updated.', { income });
   } catch (error) { next(error); }
@@ -141,8 +233,13 @@ export const updateIncome = async (req, res, next) => {
 
 export const deleteIncome = async (req, res, next) => {
   try {
-    const income = await Income.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const income = await prisma.income.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!income) return sendError(res, 'Income not found.', 404);
+
+    await prisma.income.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'income', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Income deleted.');
   } catch (error) { next(error); }
@@ -153,14 +250,28 @@ export const deleteIncome = async (req, res, next) => {
    =================================================================== */
 export const getBudgets = async (req, res, next) => {
   try {
-    const budgets = await Budget.find({ relationshipId: req.user.relationshipId }).sort({ monthYear: -1, createdAt: -1 });
+    const budgets = await prisma.budget.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: [
+        { monthYear: 'desc' },
+        { createdAt: 'desc' }
+      ]
+    });
     return sendSuccess(res, 'Budgets fetched.', { budgets });
   } catch (error) { next(error); }
 };
 
 export const createBudget = async (req, res, next) => {
   try {
-    const budget = await Budget.create({ ...req.body, relationshipId: req.user.relationshipId });
+    const { category, limitAmount, monthYear } = req.body;
+    const budget = await prisma.budget.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        category,
+        limitAmount: Number(limitAmount),
+        monthYear
+      }
+    });
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'budget', action: 'create', data: budget });
     return sendSuccess(res, 'Budget created.', { budget }, 201);
   } catch (error) { next(error); }
@@ -168,8 +279,22 @@ export const createBudget = async (req, res, next) => {
 
 export const updateBudget = async (req, res, next) => {
   try {
-    const budget = await Budget.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true });
+    let budget = await prisma.budget.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!budget) return sendError(res, 'Budget not found.', 404);
+
+    const { category, limitAmount, monthYear } = req.body;
+
+    budget = await prisma.budget.update({
+      where: { id: req.params.id },
+      data: {
+        category,
+        limitAmount: limitAmount !== undefined ? Number(limitAmount) : undefined,
+        monthYear
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'budget', action: 'update', data: budget });
     return sendSuccess(res, 'Budget updated.', { budget });
   } catch (error) { next(error); }
@@ -177,8 +302,12 @@ export const updateBudget = async (req, res, next) => {
 
 export const deleteBudget = async (req, res, next) => {
   try {
-    const budget = await Budget.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const budget = await prisma.budget.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!budget) return sendError(res, 'Budget not found.', 404);
+
+    await prisma.budget.delete({ where: { id: req.params.id } });
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'budget', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Budget deleted.');
   } catch (error) { next(error); }
@@ -189,14 +318,30 @@ export const deleteBudget = async (req, res, next) => {
    =================================================================== */
 export const getSavingsGoals = async (req, res, next) => {
   try {
-    const goals = await SavingsGoal.find({ relationshipId: req.user.relationshipId }).sort({ createdAt: -1 });
+    const goals = await prisma.savingsGoal.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: { createdAt: 'desc' }
+    });
     return sendSuccess(res, 'Goals fetched.', { goals });
   } catch (error) { next(error); }
 };
 
 export const createSavingsGoal = async (req, res, next) => {
   try {
-    const goal = await SavingsGoal.create({ ...req.body, relationshipId: req.user.relationshipId });
+    const { title, targetAmount, currentAmount, deadline, priority, notes } = req.body;
+    
+    const goal = await prisma.savingsGoal.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        title,
+        targetAmount: Number(targetAmount),
+        currentAmount: currentAmount !== undefined ? Number(currentAmount) : 0,
+        deadline: deadline ? new Date(deadline) : null,
+        priority,
+        notes
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'goal', action: 'create', data: goal });
     return sendSuccess(res, 'Goal created.', { goal }, 201);
   } catch (error) { next(error); }
@@ -204,8 +349,25 @@ export const createSavingsGoal = async (req, res, next) => {
 
 export const updateSavingsGoal = async (req, res, next) => {
   try {
-    const goal = await SavingsGoal.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true });
+    let goal = await prisma.savingsGoal.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!goal) return sendError(res, 'Goal not found.', 404);
+
+    const { title, targetAmount, currentAmount, deadline, priority, notes } = req.body;
+
+    goal = await prisma.savingsGoal.update({
+      where: { id: req.params.id },
+      data: {
+        title,
+        targetAmount: targetAmount !== undefined ? Number(targetAmount) : undefined,
+        currentAmount: currentAmount !== undefined ? Number(currentAmount) : undefined,
+        deadline: deadline !== undefined ? (deadline ? new Date(deadline) : null) : undefined,
+        priority,
+        notes
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'goal', action: 'update', data: goal });
     return sendSuccess(res, 'Goal updated.', { goal });
   } catch (error) { next(error); }
@@ -213,8 +375,13 @@ export const updateSavingsGoal = async (req, res, next) => {
 
 export const deleteSavingsGoal = async (req, res, next) => {
   try {
-    const goal = await SavingsGoal.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const goal = await prisma.savingsGoal.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!goal) return sendError(res, 'Goal not found.', 404);
+
+    await prisma.savingsGoal.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'goal', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Goal deleted.');
   } catch (error) { next(error); }
@@ -225,14 +392,30 @@ export const deleteSavingsGoal = async (req, res, next) => {
    =================================================================== */
 export const getBills = async (req, res, next) => {
   try {
-    const bills = await Bill.find({ relationshipId: req.user.relationshipId }).sort({ dueDate: 1 });
+    const bills = await prisma.bill.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: { dueDate: 'asc' }
+    });
     return sendSuccess(res, 'Bills fetched.', { bills });
   } catch (error) { next(error); }
 };
 
 export const createBill = async (req, res, next) => {
   try {
-    const bill = await Bill.create({ ...req.body, relationshipId: req.user.relationshipId });
+    const { title, amount, dueDate, paid, recurring, reminder } = req.body;
+    
+    const bill = await prisma.bill.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        title,
+        amount: Number(amount),
+        dueDate: new Date(dueDate),
+        paid,
+        recurring,
+        reminder
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'bill', action: 'create', data: bill });
     return sendSuccess(res, 'Bill created.', { bill }, 201);
   } catch (error) { next(error); }
@@ -240,8 +423,25 @@ export const createBill = async (req, res, next) => {
 
 export const updateBill = async (req, res, next) => {
   try {
-    const bill = await Bill.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true });
+    let bill = await prisma.bill.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!bill) return sendError(res, 'Bill not found.', 404);
+
+    const { title, amount, dueDate, paid, recurring, reminder } = req.body;
+
+    bill = await prisma.bill.update({
+      where: { id: req.params.id },
+      data: {
+        title,
+        amount: amount !== undefined ? Number(amount) : undefined,
+        dueDate: dueDate ? new Date(dueDate) : undefined,
+        paid,
+        recurring,
+        reminder
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'bill', action: 'update', data: bill });
     return sendSuccess(res, 'Bill updated.', { bill });
   } catch (error) { next(error); }
@@ -249,8 +449,13 @@ export const updateBill = async (req, res, next) => {
 
 export const deleteBill = async (req, res, next) => {
   try {
-    const bill = await Bill.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const bill = await prisma.bill.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!bill) return sendError(res, 'Bill not found.', 404);
+
+    await prisma.bill.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'bill', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Bill deleted.');
   } catch (error) { next(error); }
@@ -261,14 +466,29 @@ export const deleteBill = async (req, res, next) => {
    =================================================================== */
 export const getSubscriptions = async (req, res, next) => {
   try {
-    const subs = await Subscription.find({ relationshipId: req.user.relationshipId }).sort({ renewalDate: 1 });
+    const subs = await prisma.subscription.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: { renewalDate: 'asc' }
+    });
     return sendSuccess(res, 'Subscriptions fetched.', { subs });
   } catch (error) { next(error); }
 };
 
 export const createSubscription = async (req, res, next) => {
   try {
-    const sub = await Subscription.create({ ...req.body, relationshipId: req.user.relationshipId });
+    const { service, monthlyCost, renewalDate, category, reminder } = req.body;
+    
+    const sub = await prisma.subscription.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        service,
+        monthlyCost: Number(monthlyCost),
+        renewalDate: new Date(renewalDate),
+        category,
+        reminder
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'subscription', action: 'create', data: sub });
     return sendSuccess(res, 'Subscription created.', { sub }, 201);
   } catch (error) { next(error); }
@@ -276,8 +496,24 @@ export const createSubscription = async (req, res, next) => {
 
 export const updateSubscription = async (req, res, next) => {
   try {
-    const sub = await Subscription.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true });
+    let sub = await prisma.subscription.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!sub) return sendError(res, 'Subscription not found.', 404);
+
+    const { service, monthlyCost, renewalDate, category, reminder } = req.body;
+
+    sub = await prisma.subscription.update({
+      where: { id: req.params.id },
+      data: {
+        service,
+        monthlyCost: monthlyCost !== undefined ? Number(monthlyCost) : undefined,
+        renewalDate: renewalDate ? new Date(renewalDate) : undefined,
+        category,
+        reminder
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'subscription', action: 'update', data: sub });
     return sendSuccess(res, 'Subscription updated.', { sub });
   } catch (error) { next(error); }
@@ -285,8 +521,13 @@ export const updateSubscription = async (req, res, next) => {
 
 export const deleteSubscription = async (req, res, next) => {
   try {
-    const sub = await Subscription.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const sub = await prisma.subscription.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!sub) return sendError(res, 'Subscription not found.', 404);
+
+    await prisma.subscription.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'subscription', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Subscription deleted.');
   } catch (error) { next(error); }
@@ -297,24 +538,68 @@ export const deleteSubscription = async (req, res, next) => {
    =================================================================== */
 export const getSettlements = async (req, res, next) => {
   try {
-    const settlements = await Settlement.find({ relationshipId: req.user.relationshipId }).populate('fromUser toUser', 'name avatar').sort({ date: -1 });
+    const settlements = await prisma.settlement.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      include: {
+        fromUser: { select: { id: true, name: true, avatar: true } },
+        toUser: { select: { id: true, name: true, avatar: true } }
+      },
+      orderBy: { date: 'desc' }
+    });
     return sendSuccess(res, 'Settlements fetched.', { settlements });
   } catch (error) { next(error); }
 };
 
 export const createSettlement = async (req, res, next) => {
   try {
-    const settlement = await Settlement.create({ ...req.body, relationshipId: req.user.relationshipId });
-    const populated = await settlement.populate('fromUser toUser', 'name avatar');
-    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'settlement', action: 'create', data: populated });
-    return sendSuccess(res, 'Settlement logged.', { settlement: populated }, 201);
+    const { fromUserId, toUserId, amount, date, status, notes } = req.body;
+    
+    const settlement = await prisma.settlement.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        fromUserId,
+        toUserId,
+        amount: Number(amount),
+        date: date ? new Date(date) : undefined,
+        status,
+        notes
+      },
+      include: {
+        fromUser: { select: { id: true, name: true, avatar: true } },
+        toUser: { select: { id: true, name: true, avatar: true } }
+      }
+    });
+    
+    emitToCouple(req.user.relationshipId, 'finance_update', { type: 'settlement', action: 'create', data: settlement });
+    return sendSuccess(res, 'Settlement logged.', { settlement }, 201);
   } catch (error) { next(error); }
 };
 
 export const updateSettlement = async (req, res, next) => {
   try {
-    const settlement = await Settlement.findOneAndUpdate({ _id: req.params.id, relationshipId: req.user.relationshipId }, req.body, { new: true }).populate('fromUser toUser', 'name avatar');
+    let settlement = await prisma.settlement.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!settlement) return sendError(res, 'Settlement not found.', 404);
+
+    const { fromUserId, toUserId, amount, date, status, notes } = req.body;
+
+    settlement = await prisma.settlement.update({
+      where: { id: req.params.id },
+      data: {
+        fromUserId,
+        toUserId,
+        amount: amount !== undefined ? Number(amount) : undefined,
+        date: date ? new Date(date) : undefined,
+        status,
+        notes
+      },
+      include: {
+        fromUser: { select: { id: true, name: true, avatar: true } },
+        toUser: { select: { id: true, name: true, avatar: true } }
+      }
+    });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'settlement', action: 'update', data: settlement });
     return sendSuccess(res, 'Settlement updated.', { settlement });
   } catch (error) { next(error); }
@@ -322,8 +607,13 @@ export const updateSettlement = async (req, res, next) => {
 
 export const deleteSettlement = async (req, res, next) => {
   try {
-    const settlement = await Settlement.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const settlement = await prisma.settlement.findFirst({
+      where: { id: req.params.id, relationshipId: req.user.relationshipId }
+    });
     if (!settlement) return sendError(res, 'Settlement not found.', 404);
+
+    await prisma.settlement.delete({ where: { id: req.params.id } });
+    
     emitToCouple(req.user.relationshipId, 'finance_update', { type: 'settlement', action: 'delete', data: { _id: req.params.id } });
     return sendSuccess(res, 'Settlement deleted.');
   } catch (error) { next(error); }

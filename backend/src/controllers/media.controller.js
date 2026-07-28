@@ -1,5 +1,5 @@
 import { v2 as cloudinary } from 'cloudinary';
-import Media from '../models/Media.js';
+import prisma from '../database/connection.js';
 
 // Helper to upload buffer directly and return full result
 const uploadBufferToCloudinary = (buffer, folder) => {
@@ -58,22 +58,22 @@ export const uploadMedia = async (req, res) => {
     }
 
     // Save to database
-    const media = new Media({
-      relationshipId: req.user.relationshipId,
-      senderId: req.user._id,
-      receiverId,
-      cloudinaryPublicId: result.public_id,
-      imageUrl: result.secure_url,
-      thumbnailUrl,
-      originalFileName: file.originalname,
-      fileSize: file.size,
-      width: result.width || 0,
-      height: result.height || 0,
-      mimeType: file.mimetype,
-      caption: caption || ''
+    const media = await prisma.media.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        senderId: req.user.id,
+        receiverId,
+        cloudinaryPublicId: result.public_id,
+        imageUrl: result.secure_url,
+        thumbnailUrl,
+        originalFileName: file.originalname,
+        fileSize: file.size,
+        width: result.width || 0,
+        height: result.height || 0,
+        mimeType: file.mimetype,
+        caption: caption || ''
+      }
     });
-
-    await media.save();
 
     res.status(201).json({
       success: true,
@@ -88,35 +88,39 @@ export const uploadMedia = async (req, res) => {
 export const getMedia = async (req, res) => {
   try {
     const { page = 1, limit = 50, favorite } = req.query;
-    const skip = (page - 1) * limit;
+    const skip = (Number(page) - 1) * Number(limit);
 
-    const query = {
+    let where = {
       relationshipId: req.user.relationshipId,
-      $or: [
-        { senderId: req.user._id, deletedForSender: false },
-        { receiverId: req.user._id, deletedForReceiver: false }
+      OR: [
+        { senderId: req.user.id, deletedForSender: false },
+        { receiverId: req.user.id, deletedForReceiver: false }
       ]
     };
 
     if (favorite === 'true') {
-      query.favoritedBy = req.user._id;
+      where.favoritedBy = {
+        some: { id: req.user.id }
+      };
     }
 
-    const media = await Media.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(parseInt(limit))
-      .populate('senderId', 'name avatar');
+    const media = await prisma.media.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: Number(limit),
+      include: { sender: { select: { id: true, name: true, avatar: true } } }
+    });
 
-    const total = await Media.countDocuments(query);
+    const total = await prisma.media.count({ where });
 
     res.status(200).json({
       success: true,
       data: media,
       pagination: {
         total,
-        page: parseInt(page),
-        pages: Math.ceil(total / limit)
+        page: Number(page),
+        pages: Math.ceil(total / Number(limit))
       }
     });
   } catch (error) {
@@ -128,9 +132,8 @@ export const downloadMedia = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const media = await Media.findOne({
-      _id: id,
-      relationshipId: req.user.relationshipId
+    let media = await prisma.media.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
     });
 
     if (!media) {
@@ -138,8 +141,12 @@ export const downloadMedia = async (req, res) => {
     }
 
     // Increment download count
-    media.downloadedCount += 1;
-    await media.save();
+    media = await prisma.media.update({
+      where: { id },
+      data: {
+        downloadedCount: media.downloadedCount + 1
+      }
+    });
 
     res.status(200).json({
       success: true,
@@ -154,25 +161,36 @@ export const downloadMedia = async (req, res) => {
 export const toggleFavorite = async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
-    const media = await Media.findOne({
-      _id: id,
-      relationshipId: req.user.relationshipId
+    let media = await prisma.media.findFirst({
+      where: { id, relationshipId: req.user.relationshipId },
+      include: { favoritedBy: { select: { id: true } } }
     });
 
     if (!media) {
       return res.status(404).json({ success: false, message: 'Media not found' });
     }
 
-    const isFavorited = media.favoritedBy.includes(userId);
+    const isFavorited = media.favoritedBy.some(user => user.id === userId);
+    
     if (isFavorited) {
-      media.favoritedBy = media.favoritedBy.filter(id => id.toString() !== userId.toString());
+      media = await prisma.media.update({
+        where: { id },
+        data: {
+          favoritedBy: { disconnect: { id: userId } }
+        },
+        include: { favoritedBy: { select: { id: true } } }
+      });
     } else {
-      media.favoritedBy.push(userId);
+      media = await prisma.media.update({
+        where: { id },
+        data: {
+          favoritedBy: { connect: { id: userId } }
+        },
+        include: { favoritedBy: { select: { id: true } } }
+      });
     }
-
-    await media.save();
 
     res.status(200).json({
       success: true,
@@ -188,11 +206,10 @@ export const deleteMedia = async (req, res) => {
   try {
     const { id } = req.params;
     const { type } = req.query; // 'me' or 'everyone'
-    const userId = req.user._id;
+    const userId = req.user.id;
 
-    const media = await Media.findOne({
-      _id: id,
-      relationshipId: req.user.relationshipId
+    const media = await prisma.media.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
     });
 
     if (!media) {
@@ -201,7 +218,7 @@ export const deleteMedia = async (req, res) => {
 
     if (type === 'everyone') {
       // Must be sender to delete for everyone
-      if (media.senderId.toString() !== userId.toString()) {
+      if (media.senderId !== userId) {
         return res.status(403).json({ success: false, message: 'Not authorized to delete for everyone' });
       }
 
@@ -210,25 +227,29 @@ export const deleteMedia = async (req, res) => {
         await cloudinary.uploader.destroy(media.cloudinaryPublicId);
       }
       
-      await Media.deleteOne({ _id: id });
+      await prisma.media.delete({ where: { id } });
       
       return res.status(200).json({ success: true, message: 'Deleted for everyone', hardDelete: true });
     } else {
       // Soft delete for 'me'
-      if (media.senderId.toString() === userId.toString()) {
-        media.deletedForSender = true;
+      let updateData = {};
+      if (media.senderId === userId) {
+        updateData.deletedForSender = true;
       } else {
-        media.deletedForReceiver = true;
+        updateData.deletedForReceiver = true;
       }
 
-      await media.save();
+      const updatedMedia = await prisma.media.update({
+        where: { id },
+        data: updateData
+      });
 
       // If both deleted, prune it
-      if (media.deletedForSender && media.deletedForReceiver) {
-        if (process.env.CLOUDINARY_CLOUD_NAME && media.cloudinaryPublicId && !media.cloudinaryPublicId.startsWith('mock_')) {
-          await cloudinary.uploader.destroy(media.cloudinaryPublicId);
+      if (updatedMedia.deletedForSender && updatedMedia.deletedForReceiver) {
+        if (process.env.CLOUDINARY_CLOUD_NAME && updatedMedia.cloudinaryPublicId && !updatedMedia.cloudinaryPublicId.startsWith('mock_')) {
+          await cloudinary.uploader.destroy(updatedMedia.cloudinaryPublicId);
         }
-        await Media.deleteOne({ _id: id });
+        await prisma.media.delete({ where: { id } });
         return res.status(200).json({ success: true, message: 'Pruned from database', hardDelete: true });
       }
 
@@ -243,11 +264,16 @@ export const markViewed = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const media = await Media.findOneAndUpdate(
-      { _id: id, receiverId: req.user._id, relationshipId: req.user.relationshipId },
-      { viewed: true },
-      { new: true }
-    );
+    let media = await prisma.media.findFirst({
+      where: { id, receiverId: req.user.id, relationshipId: req.user.relationshipId }
+    });
+
+    if (media) {
+      media = await prisma.media.update({
+        where: { id },
+        data: { viewed: true }
+      });
+    }
 
     res.status(200).json({ success: true, media });
   } catch (error) {

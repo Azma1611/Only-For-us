@@ -1,6 +1,4 @@
-import fs from 'fs';
-import path from 'path';
-import getTransporter, { FROM_EMAIL } from '../config/mailer.js';
+import nodemailer from "nodemailer";
 import logger from '../utils/logger.js';
 
 // Base styling properties for premium email templates
@@ -116,42 +114,37 @@ const baseStyles = `
   }
 `;
 
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
 /**
- * Dispatches an email via the configured transporter. Logs fallbacks in local environment.
+ * Dispatches an email via Nodemailer (Gmail SMTP).
  */
 const sendMail = async (options) => {
-  const transporter = getTransporter();
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: FROM_EMAIL,
-        ...options,
-      });
-      logger.info(`[SMTP] Email successfully dispatched to ${options.to}`);
-      return true;
-    } catch (error) {
-      logger.error(`[SMTP ERROR] Failed sending to ${options.to}`, error);
-      return false;
-    }
-  } else {
-    // Development console fallback when SMTP is not configured
-    console.log('\n┌────────────────────────────────────────────────────────┐');
-    console.log('│  DEVELOPMENT EMAIL FALLBACK LOG                        │');
-    console.log('├────────────────────────────────────────────────────────┤');
-    console.log(`│ TO:      ${options.to.padEnd(46)}│`);
-    console.log(`│ SUBJECT: ${options.subject.padEnd(46)}│`);
-    console.log(`│ TEXT:    ${(options.text || '').replace(/\n/g, ' ').slice(0, 43).padEnd(46)}...│`);
-    console.log('└────────────────────────────────────────────────────────┘\n');
+  try {
+    console.log("========== EMAIL ==========");
+    console.log("To:", options.to);
+    console.log("Subject:", options.subject);
 
-    // Also write to a file in development so automated test flows can easily extract OTPs
-    try {
-      const logContent = `[${new Date().toISOString()}] TO: ${options.to} | SUBJECT: ${options.subject} | TEXT: ${options.text}\n`;
-      fs.appendFileSync(path.join(process.cwd(), 'dev-email-log.txt'), logContent);
-    } catch (err) {
-      // Suppress logging write errors to console
-    }
+    const info = await transporter.sendMail({
+      from: `"Only For Us" <${process.env.EMAIL_USER}>`,
+      ...options,
+    });
 
+    console.log("Message ID:", info.messageId);
+    console.log("Email sent successfully");
+
+    logger.info(`[EMAIL] Email successfully dispatched to ${options.to}`);
     return true;
+  } catch (error) {
+    console.error(error);
+    logger.error(`[EMAIL FATAL] Could not send email to ${options.to}`, error);
+    throw error;
   }
 };
 

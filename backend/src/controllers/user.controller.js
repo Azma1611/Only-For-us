@@ -1,6 +1,4 @@
-import User from '../models/User.js';
-import Session from '../models/Session.js';
-import Relationship from '../models/Relationship.js';
+import prisma from '../database/connection.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../services/cloudinary.service.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import logger from '../utils/logger.js';
@@ -10,7 +8,15 @@ import logger from '../utils/logger.js';
  */
 export const getProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id).populate('relationshipId');
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      include: { relationship: true }
+    });
+    
+    if (user) {
+      delete user.password;
+    }
+    
     return sendSuccess(res, 'User profile fetched successfully.', { user });
   } catch (error) {
     next(error);
@@ -33,23 +39,25 @@ export const updateProfile = async (req, res, next) => {
 
     // Check for username uniqueness if modified
     if (updates.username) {
-      const exists = await User.findOne({
-        username: updates.username,
-        _id: { $ne: req.user._id }
+      const exists = await prisma.user.findFirst({
+        where: {
+          username: updates.username,
+          id: { not: req.user.id }
+        }
       });
       if (exists) {
         return sendError(res, 'This username is already taken.', 400);
       }
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { $set: updates },
-      { new: true, runValidators: true }
-    );
+    const user = await prisma.user.update({
+      where: { id: req.user.id },
+      data: updates
+    });
 
     logger.info(`Profile updated for user: ${user.name}`);
 
+    delete user.password;
     return sendSuccess(res, 'Profile updated successfully.', { user });
   } catch (error) {
     next(error);
@@ -69,11 +77,10 @@ export const updateAvatar = async (req, res, next) => {
     const imageUrl = await uploadToCloudinary(req.file.buffer, 'avatars');
     const oldAvatar = req.user.avatar;
 
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { avatar: imageUrl },
-      { new: true }
-    );
+    const user = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { avatar: imageUrl }
+    });
 
     // Asynchronously delete previous avatar to avoid blocking response
     if (oldAvatar) {
@@ -82,6 +89,7 @@ export const updateAvatar = async (req, res, next) => {
 
     logger.info(`Avatar uploaded for user: ${user.name}`);
 
+    delete user.password;
     return sendSuccess(res, 'Avatar updated successfully.', { user });
   } catch (error) {
     next(error);
@@ -93,34 +101,47 @@ export const updateAvatar = async (req, res, next) => {
  */
 export const deleteAccount = async (req, res, next) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     // Handle relationship updates if user belongs to an active relationship
     if (req.user.relationshipId) {
-      const rel = await Relationship.findById(req.user.relationshipId);
+      const rel = await prisma.relationship.findUnique({
+        where: { id: req.user.relationshipId }
+      });
+      
       if (rel) {
-        if (rel.partnerOne.toString() === userId.toString()) {
-          if (rel.partnerTwo) {
+        if (rel.partnerOneId === userId) {
+          if (rel.partnerTwoId) {
             // Promote partnerTwo to partnerOne and set status to pending
-            rel.partnerOne = rel.partnerTwo;
-            rel.partnerTwo = null;
-            rel.relationshipStatus = 'pending';
-            await rel.save();
+            await prisma.relationship.update({
+              where: { id: rel.id },
+              data: {
+                partnerOneId: rel.partnerTwoId,
+                partnerTwoId: null,
+                relationshipStatus: 'pending'
+              }
+            });
           } else {
             // Delete relationship if there was only one user remaining
-            await Relationship.deleteOne({ _id: rel._id });
+            await prisma.relationship.delete({ where: { id: rel.id } });
           }
-        } else if (rel.partnerTwo && rel.partnerTwo.toString() === userId.toString()) {
-          rel.partnerTwo = null;
-          rel.relationshipStatus = 'pending';
-          await rel.save();
+        } else if (rel.partnerTwoId === userId) {
+          await prisma.relationship.update({
+            where: { id: rel.id },
+            data: {
+              partnerTwoId: null,
+              relationshipStatus: 'pending'
+            }
+          });
         }
       }
     }
 
     // Delete user profile and session logs
-    await User.deleteOne({ _id: userId });
-    await Session.deleteMany({ user: userId });
+    // Due to onDelete: Cascade on the Session model, sessions should be deleted automatically when user is deleted,
+    // but doing it explicitly ensures no orphans if schema differs.
+    await prisma.session.deleteMany({ where: { userId } });
+    await prisma.user.delete({ where: { id: userId } });
 
     logger.info(`Account deleted: User ID ${userId}`);
 

@@ -25,7 +25,7 @@ import {
 const router = express.Router();
 
 // Public auth endpoints with validation & throttling limiters
-router.post('/register', authLimiter, validateRegister, validate, register);
+router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, validateLogin, validate, login);
 router.post('/logout', logout);
 router.post('/send-otp', authLimiter, sendOTP);

@@ -27,7 +27,7 @@ export default function Avatar({
     <div
       className={cn(
         'relative rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden',
-        'gradient-primary',
+        'bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-primary)]',
         sizes[size],
         className
       )}

@@ -32,21 +32,20 @@ function assert(condition, label) {
   }
 }
 
-function getOTPFromLog(email) {
-  const logPath = path.join(process.cwd(), 'dev-email-log.txt');
-  if (!fs.existsSync(logPath)) {
-    throw new Error(`Log file not found: ${logPath}`);
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+async function getOTPFromDatabase(email) {
+  await new Promise(r => setTimeout(r, 500));
+  const otpRecord = await prisma.oTP.findFirst({
+    where: { email },
+    orderBy: { createdAt: 'desc' }
+  });
+  if (!otpRecord) {
+    throw new Error(`No OTP found for ${email} in database`);
   }
-  const content = fs.readFileSync(logPath, 'utf8');
-  const regex = new RegExp(
-    `TO:\\s*${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?Your 6-digit email verification code is:\\s*(\\d{6})`,
-    'g'
-  );
-  const matches = [...content.matchAll(regex)];
-  if (matches.length > 0) {
-    return matches[matches.length - 1][1];
-  }
-  throw new Error(`No OTP found for ${email}`);
+  return otpRecord.code;
 }
 
 async function post(url, body, token) {
@@ -111,7 +110,7 @@ async function runFullManualTest() {
   // ═══════════════════════════════════════════════════════════════
   console.log('\n━━━ STEP 2: Verify Account A OTP ━━━');
   await delay(800);
-  const otpA = getOTPFromLog(emailA);
+  const otpA = await getOTPFromDatabase(emailA);
   console.log(`   🔑 Extracted OTP: ${otpA}`);
 
   const verifyA = await post('/auth/verify-otp', {
@@ -179,7 +178,7 @@ async function runFullManualTest() {
   // ═══════════════════════════════════════════════════════════════
   console.log('\n━━━ STEP 6: Verify Account B OTP ━━━');
   await delay(800);
-  const otpB = getOTPFromLog(emailB);
+  const otpB = await getOTPFromDatabase(emailB);
   console.log(`   🔑 Extracted OTP: ${otpB}`);
 
   const verifyB = await post('/auth/verify-otp', {

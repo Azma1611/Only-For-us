@@ -1,7 +1,4 @@
-import Memory from '../models/Memory.js';
-import Album from '../models/Album.js';
-import LoveLetter from '../models/LoveLetter.js';
-import Milestone from '../models/Milestone.js';
+import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 
 // Helper for socket events
@@ -19,13 +16,37 @@ const emitMemoryUpdate = (req, type, action, data) => {
 export const getMemories = async (req, res) => {
   try {
     const { type, albumId, favorite, sort = '-date' } = req.query;
-    let query = { relationshipId: req.user.relationshipId };
+    let where = { relationshipId: req.user.relationshipId };
 
-    if (type) query.mediaType = type;
-    if (albumId) query.albumId = albumId;
-    if (favorite === 'true') query.favorite = true;
+    if (type) where.mediaType = type;
+    if (albumId) where.albumId = albumId;
+    if (favorite === 'true') where.favorite = true;
 
-    const memories = await Memory.find(query).sort(sort).populate('createdBy', 'name avatar');
+    const memoriesRaw = await prisma.memory.findMany({
+      where,
+      include: { createdBy: { select: { id: true, name: true, avatar: true } } },
+      orderBy: { date: sort.startsWith('-') ? 'desc' : 'asc' }
+    });
+    
+    const now = new Date();
+    const memories = memoriesRaw.map(mem => {
+      const isLocked = mem.unlockDate && mem.unlockDate > now;
+      if (isLocked) {
+        return {
+          ...mem,
+          title: 'Locked Time Capsule',
+          description: 'This memory is locked until its unlock date.',
+          mediaUrl: '',
+          thumbnail: '',
+          isLocked: true
+        };
+      }
+      return {
+        ...mem,
+        isLocked: false
+      };
+    });
+
     sendSuccess(res, 'Success', { memories });
   } catch (error) {
     sendError(res, error.message, 500);
@@ -34,7 +55,24 @@ export const getMemories = async (req, res) => {
 
 export const createMemory = async (req, res) => {
   try {
-    const memoryData = { ...req.body, createdBy: req.user._id, relationshipId: req.user.relationshipId };
+    const { albumId, title, description, mediaType, location, date, tags, favorite, visibility, weather, mood, unlockDate } = req.body;
+    
+    const memoryData = { 
+      createdById: req.user.id, 
+      relationshipId: req.user.relationshipId,
+      albumId: albumId || null,
+      title,
+      description: description || '',
+      mediaType: mediaType || 'photo',
+      location: location || '',
+      date: date ? new Date(date) : undefined,
+      tags: tags || [],
+      favorite: favorite || false,
+      visibility: visibility || 'shared',
+      weather: weather || '',
+      mood: mood || '',
+      unlockDate: unlockDate ? new Date(unlockDate) : null
+    };
     
     // If a file was uploaded via multer, use its Cloudinary path (or fallback mock)
     if (req.file) {
@@ -46,8 +84,11 @@ export const createMemory = async (req, res) => {
       }
     }
 
-    const memory = await Memory.create(memoryData);
-    await memory.populate('createdBy', 'name avatar');
+    const memory = await prisma.memory.create({
+      data: memoryData,
+      include: { createdBy: { select: { id: true, name: true, avatar: true } } }
+    });
+    
     emitMemoryUpdate(req, 'memory', 'created', memory);
     sendSuccess(res, 'Memory created successfully', { memory }, 201);
   } catch (error) {
@@ -57,13 +98,33 @@ export const createMemory = async (req, res) => {
 
 export const updateMemory = async (req, res) => {
   try {
-    const memory = await Memory.findOneAndUpdate(
-      { _id: req.params.id, relationshipId: req.user.relationshipId },
-      req.body,
-      { new: true }
-    ).populate('createdBy', 'name avatar');
-
+    const { id } = req.params;
+    let memory = await prisma.memory.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
+    });
     if (!memory) return sendError(res, 'Memory not found', 404);
+
+    const { albumId, title, description, mediaType, location, date, tags, favorite, visibility, weather, mood, unlockDate } = req.body;
+
+    memory = await prisma.memory.update({
+      where: { id },
+      data: {
+        albumId,
+        title,
+        description,
+        mediaType,
+        location,
+        date: date ? new Date(date) : undefined,
+        tags,
+        favorite,
+        visibility,
+        weather,
+        mood,
+        unlockDate: unlockDate !== undefined ? (unlockDate ? new Date(unlockDate) : null) : undefined
+      },
+      include: { createdBy: { select: { id: true, name: true, avatar: true } } }
+    });
+
     emitMemoryUpdate(req, 'memory', 'updated', memory);
     sendSuccess(res, 'Success', { memory });
   } catch (error) {
@@ -73,9 +134,15 @@ export const updateMemory = async (req, res) => {
 
 export const deleteMemory = async (req, res) => {
   try {
-    const memory = await Memory.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const { id } = req.params;
+    const memory = await prisma.memory.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
+    });
     if (!memory) return sendError(res, 'Memory not found', 404);
-    emitMemoryUpdate(req, 'memory', 'deleted', { _id: req.params.id });
+
+    await prisma.memory.delete({ where: { id } });
+
+    emitMemoryUpdate(req, 'memory', 'deleted', { _id: id });
     sendSuccess(res, 'Memory deleted successfully', null);
   } catch (error) {
     sendError(res, error.message, 500);
@@ -88,7 +155,10 @@ export const deleteMemory = async (req, res) => {
 
 export const getAlbums = async (req, res) => {
   try {
-    const albums = await Album.find({ relationshipId: req.user.relationshipId }).sort('-createdAt');
+    const albums = await prisma.album.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: { createdAt: 'desc' }
+    });
     sendSuccess(res, 'Success', { albums });
   } catch (error) {
     sendError(res, error.message, 500);
@@ -97,8 +167,16 @@ export const getAlbums = async (req, res) => {
 
 export const createAlbum = async (req, res) => {
   try {
-    const albumData = { ...req.body, createdBy: req.user._id, relationshipId: req.user.relationshipId };
-    const album = await Album.create(albumData);
+    const { title, coverImage, visibility } = req.body;
+    const album = await prisma.album.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        createdById: req.user.id,
+        title,
+        coverImage: coverImage || '',
+        visibility: visibility || 'shared'
+      }
+    });
     emitMemoryUpdate(req, 'album', 'created', album);
     sendSuccess(res, 'Album created successfully', { album }, 201);
   } catch (error) {
@@ -108,11 +186,22 @@ export const createAlbum = async (req, res) => {
 
 export const deleteAlbum = async (req, res) => {
   try {
-    const album = await Album.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const { id } = req.params;
+    const album = await prisma.album.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
+    });
     if (!album) return sendError(res, 'Album not found', 404);
+
     // Remove references to this album from memories
-    await Memory.updateMany({ albumId: req.params.id }, { $set: { albumId: null } });
-    emitMemoryUpdate(req, 'album', 'deleted', { _id: req.params.id });
+    // Handled automatically via Prisma (onDelete: SetNull on albumId in memory) if supported, or manually:
+    await prisma.memory.updateMany({
+      where: { albumId: id },
+      data: { albumId: null }
+    });
+    
+    await prisma.album.delete({ where: { id } });
+
+    emitMemoryUpdate(req, 'album', 'deleted', { _id: id });
     sendSuccess(res, 'Album deleted successfully', null);
   } catch (error) {
     sendError(res, error.message, 500);
@@ -125,14 +214,17 @@ export const deleteAlbum = async (req, res) => {
 
 export const getLoveLetters = async (req, res) => {
   try {
-    // Return all shared letters, and private letters authored by the user
-    const letters = await LoveLetter.find({
-      relationshipId: req.user.relationshipId,
-      $or: [
-        { visibility: 'shared' },
-        { visibility: 'private', authorId: req.user._id }
-      ]
-    }).sort('-createdAt').populate('authorId', 'name avatar');
+    const letters = await prisma.loveLetter.findMany({
+      where: {
+        relationshipId: req.user.relationshipId,
+        OR: [
+          { visibility: 'shared' },
+          { visibility: 'private', authorId: req.user.id }
+        ]
+      },
+      include: { author: { select: { id: true, name: true, avatar: true } } },
+      orderBy: { createdAt: 'desc' }
+    });
     sendSuccess(res, 'Success', { letters });
   } catch (error) {
     sendError(res, error.message, 500);
@@ -141,9 +233,20 @@ export const getLoveLetters = async (req, res) => {
 
 export const createLoveLetter = async (req, res) => {
   try {
-    const letterData = { ...req.body, authorId: req.user._id, relationshipId: req.user.relationshipId };
-    const letter = await LoveLetter.create(letterData);
-    await letter.populate('authorId', 'name avatar');
+    const { title, content, theme, isDraft, scheduledFor, visibility } = req.body;
+    const letter = await prisma.loveLetter.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        authorId: req.user.id,
+        title,
+        content,
+        theme: theme || 'classic',
+        isDraft: isDraft || false,
+        scheduledFor: scheduledFor ? new Date(scheduledFor) : null,
+        visibility: visibility || 'shared'
+      },
+      include: { author: { select: { id: true, name: true, avatar: true } } }
+    });
     emitMemoryUpdate(req, 'loveletter', 'created', letter);
     sendSuccess(res, 'Love letter saved', { letter }, 201);
   } catch (error) {
@@ -153,13 +256,27 @@ export const createLoveLetter = async (req, res) => {
 
 export const updateLoveLetter = async (req, res) => {
   try {
-    const letter = await LoveLetter.findOneAndUpdate(
-      { _id: req.params.id, relationshipId: req.user.relationshipId, authorId: req.user._id }, // Only author can edit
-      req.body,
-      { new: true }
-    ).populate('authorId', 'name avatar');
-
+    const { id } = req.params;
+    let letter = await prisma.loveLetter.findFirst({
+      where: { id, relationshipId: req.user.relationshipId, authorId: req.user.id }
+    });
     if (!letter) return sendError(res, 'Letter not found or unauthorized', 404);
+
+    const { title, content, theme, isDraft, scheduledFor, visibility } = req.body;
+
+    letter = await prisma.loveLetter.update({
+      where: { id },
+      data: {
+        title,
+        content,
+        theme,
+        isDraft,
+        scheduledFor: scheduledFor !== undefined ? (scheduledFor ? new Date(scheduledFor) : null) : undefined,
+        visibility
+      },
+      include: { author: { select: { id: true, name: true, avatar: true } } }
+    });
+
     emitMemoryUpdate(req, 'loveletter', 'updated', letter);
     sendSuccess(res, 'Success', { letter });
   } catch (error) {
@@ -169,9 +286,15 @@ export const updateLoveLetter = async (req, res) => {
 
 export const deleteLoveLetter = async (req, res) => {
   try {
-    const letter = await LoveLetter.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId, authorId: req.user._id });
+    const { id } = req.params;
+    const letter = await prisma.loveLetter.findFirst({
+      where: { id, relationshipId: req.user.relationshipId, authorId: req.user.id }
+    });
     if (!letter) return sendError(res, 'Letter not found or unauthorized', 404);
-    emitMemoryUpdate(req, 'loveletter', 'deleted', { _id: req.params.id });
+
+    await prisma.loveLetter.delete({ where: { id } });
+
+    emitMemoryUpdate(req, 'loveletter', 'deleted', { _id: id });
     sendSuccess(res, 'Letter deleted successfully', null);
   } catch (error) {
     sendError(res, error.message, 500);
@@ -184,7 +307,10 @@ export const deleteLoveLetter = async (req, res) => {
 
 export const getMilestones = async (req, res) => {
   try {
-    const milestones = await Milestone.find({ relationshipId: req.user.relationshipId }).sort('-date');
+    const milestones = await prisma.milestone.findMany({
+      where: { relationshipId: req.user.relationshipId },
+      orderBy: { date: 'desc' }
+    });
     sendSuccess(res, 'Success', { milestones });
   } catch (error) {
     sendError(res, error.message, 500);
@@ -193,8 +319,16 @@ export const getMilestones = async (req, res) => {
 
 export const createMilestone = async (req, res) => {
   try {
-    const milestoneData = { ...req.body, createdBy: req.user._id, relationshipId: req.user.relationshipId };
-    const milestone = await Milestone.create(milestoneData);
+    const { title, date, type } = req.body;
+    const milestone = await prisma.milestone.create({
+      data: {
+        relationshipId: req.user.relationshipId,
+        createdById: req.user.id,
+        title,
+        date: new Date(date),
+        type: type || 'custom'
+      }
+    });
     emitMemoryUpdate(req, 'milestone', 'created', milestone);
     sendSuccess(res, 'Milestone added', { milestone }, 201);
   } catch (error) {
@@ -204,9 +338,15 @@ export const createMilestone = async (req, res) => {
 
 export const deleteMilestone = async (req, res) => {
   try {
-    const milestone = await Milestone.findOneAndDelete({ _id: req.params.id, relationshipId: req.user.relationshipId });
+    const { id } = req.params;
+    const milestone = await prisma.milestone.findFirst({
+      where: { id, relationshipId: req.user.relationshipId }
+    });
     if (!milestone) return sendError(res, 'Milestone not found', 404);
-    emitMemoryUpdate(req, 'milestone', 'deleted', { _id: req.params.id });
+
+    await prisma.milestone.delete({ where: { id } });
+
+    emitMemoryUpdate(req, 'milestone', 'deleted', { _id: id });
     sendSuccess(res, 'Milestone deleted successfully', null);
   } catch (error) {
     sendError(res, error.message, 500);

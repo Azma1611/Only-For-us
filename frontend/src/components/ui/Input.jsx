@@ -42,7 +42,7 @@ const Input = forwardRef(({
           type={inputType}
           disabled={disabled}
           className={cn(
-            'glass-input w-full px-4 py-3 text-[15px] text-[var(--text-primary)] rounded-xl',
+            'bg-[var(--input-bg)] border border-[var(--border-color)] w-full px-4 py-3 text-[15px] text-[var(--text-primary)] rounded-xl',
             'placeholder:text-[var(--text-tertiary)]',
             'transition-all duration-200',
             Icon && 'pl-10',

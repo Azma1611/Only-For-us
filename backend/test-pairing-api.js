@@ -5,23 +5,24 @@ const BASE_URL = 'http://localhost:5000/api';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function getOTPFromLog(email) {
-  const logPath = path.join(process.cwd(), 'dev-email-log.txt');
-  if (!fs.existsSync(logPath)) {
-    throw new Error(`Log file dev-email-log.txt not found at: ${logPath}`);
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+async function getOTPFromDatabase(email) {
+  // Add a small delay to ensure DB write finishes
+  await new Promise(r => setTimeout(r, 500));
+  
+  const otpRecord = await prisma.oTP.findFirst({
+    where: { email },
+    orderBy: { createdAt: 'desc' }
+  });
+  
+  if (!otpRecord) {
+    throw new Error(`Could not find OTP code for email ${email} in database`);
   }
-  const content = fs.readFileSync(logPath, 'utf8');
   
-  // Use a global regex to find all verification matches for this specific email
-  const regex = new RegExp(`TO:\\s*${email}[\\s\\S]*?Your 6-digit email verification code is:\\s*(\\d{6})`, 'g');
-  const matches = [...content.matchAll(regex)];
-  
-  if (matches.length > 0) {
-    // Return the latest matched OTP code
-    return matches[matches.length - 1][1];
-  }
-  
-  throw new Error(`Could not extract OTP code for email ${email} from dev-email-log.txt`);
+  return otpRecord.code;
 }
 
 async function runTests() {
@@ -71,7 +72,7 @@ async function runTests() {
 
   // 3. Extract and Verify OTP for User A
   console.log('\n3. Extracting and verifying OTP for User A...');
-  const otpA = getOTPFromLog(emailA);
+  const otpA = await getOTPFromDatabase(emailA);
   console.log(`🔑 Extracted User A OTP: ${otpA}`);
   const verifyARes = await fetch(`${BASE_URL}/auth/verify-otp`, {
     method: 'POST',
@@ -84,7 +85,7 @@ async function runTests() {
 
   // 4. Extract and Verify OTP for User B
   console.log('\n4. Extracting and verifying OTP for User B...');
-  const otpB = getOTPFromLog(emailB);
+  const otpB = await getOTPFromDatabase(emailB);
   console.log(`🔑 Extracted User B OTP: ${otpB}`);
   const verifyBRes = await fetch(`${BASE_URL}/auth/verify-otp`, {
     method: 'POST',

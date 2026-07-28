@@ -11,15 +11,15 @@
    =================================================================== */
 @theme {
   /* Primary Colors */
-  --color-primary: #FF4D88;
-  --color-primary-light: #FF7DAF;
-  --color-primary-dark: #E6366F;
-  --color-primary-50: #FFF0F5;
-  --color-primary-100: #FFE0EB;
-  --color-primary-200: #FFC2D7;
-  --color-primary-500: #FF4D88;
-  --color-primary-600: #E6366F;
-  --color-primary-700: #CC1F56;
+  --color-primary: var(--mood-accent, #FF4D88);
+  --color-primary-light: var(--mood-accent-hover, #FF7DAF);
+  --color-primary-dark: var(--mood-accent-hover, #E6366F);
+  --color-primary-50: var(--mood-glow, #FFF0F5);
+  --color-primary-100: var(--mood-glow-strong, #FFE0EB);
+  --color-primary-200: var(--mood-particle-color, #FFC2D7);
+  --color-primary-500: var(--mood-accent, #FF4D88);
+  --color-primary-600: var(--mood-accent-hover, #E6366F);
+  --color-primary-700: var(--mood-accent-hover, #CC1F56);
 
   /* Secondary Colors */
   --color-secondary: #8B5CF6;
@@ -69,8 +69,9 @@
   --radius-sm: 12px;
   --radius-md: 18px;
   --radius-lg: 24px;
-  --radius-xl: 24px;
-  --radius-2xl: 24px;
+  --radius-xl: 30px;
+  /* Updated for premium 30px rounded corners */
+  --radius-2xl: 30px;
   --radius-full: 999px;
 
   /* Animations */
@@ -131,40 +132,96 @@
    =================================================================== */
 :root {
   /* Default: Normal mood */
-  --mood-gradient-start: #4FACFE;
-  --mood-gradient-end: #00F2FE;
-  --mood-accent: #4FACFE;
-  --mood-accent-light: #00F2FE;
-  --mood-glow: rgba(79, 172, 254, 0.3);
-  --mood-glow-strong: rgba(79, 172, 254, 0.5);
-  --mood-particle-color: rgba(79, 172, 254, 0.6);
+  --mood-gradient-start: #d0f9b4;
+  --mood-gradient-end: #EEF6EB;
+  --mood-accent: #9CAF88;
+  --mood-accent-hover: #7FA36B;
+  --mood-card-bg: #FFFFFF;
+  --mood-sidebar-bg: #F3F8F1;
+  --mood-btn-start: #9CAF88;
+  --mood-btn-end: #7FA36B;
+  --mood-glass-bg: rgba(255, 255, 255, 0.85);
+  --mood-glow: rgba(154, 188, 118, 0.25);
+  --mood-particle-color: rgba(156, 175, 136, 0.5);
+  --mood-bg-base: #F8FBF6;
 }
 
-/* Smooth 600ms transitions for all mood-dependent properties */
+/* ===================================================================
+   DYNAMIC MOOD PALETTES ([data-mood="..."])
+   =================================================================== */
+[data-mood="purple"] {
+  --mood-gradient-start: #ECE9FE;
+  --mood-gradient-end: #F5F3FF;
+  --mood-accent: #8B5CF6;
+  --mood-accent-hover: #7C3AED;
+  --mood-btn-start: #8B5CF6;
+  --mood-btn-end: #7C3AED;
+  --mood-glow: rgba(139, 92, 246, 0.25);
+  --mood-particle-color: rgba(139, 92, 246, 0.5);
+}
+
+[data-mood="love"] {
+  --mood-gradient-start: #FFE5F0;
+  --mood-gradient-end: #FFF0F5;
+  --mood-accent: #FF4D88;
+  --mood-accent-hover: #E6366F;
+  --mood-btn-start: #FF4D88;
+  --mood-btn-end: #E6366F;
+  --mood-glow: rgba(255, 77, 136, 0.25);
+  --mood-particle-color: rgba(255, 77, 136, 0.5);
+}
+
+[data-mood="sad"] {
+  --mood-gradient-start: #E0F2FE;
+  --mood-gradient-end: #F0F9FF;
+  --mood-accent: #3B82F6;
+  --mood-accent-hover: #2563EB;
+  --mood-btn-start: #3B82F6;
+  --mood-btn-end: #2563EB;
+  --mood-glow: rgba(59, 130, 246, 0.25);
+  --mood-particle-color: rgba(59, 130, 246, 0.5);
+}
+
+[data-mood="angry"] {
+  --mood-gradient-start: #FFEDD5;
+  --mood-gradient-end: #FFF7ED;
+  --mood-accent: #F97316;
+  --mood-accent-hover: #EA580C;
+  --mood-btn-start: #F97316;
+  --mood-btn-end: #EA580C;
+  --mood-glow: rgba(249, 115, 22, 0.25);
+  --mood-particle-color: rgba(249, 115, 22, 0.5);
+}
+
+/* Smooth 400ms transitions targeting mood-dependent classes (NO wildcard * to avoid reflow freezing) */
 .mood-transition,
-.mood-transition * {
+.mood-card,
+.mood-btn,
+.mood-sidebar,
+.mood-navbar,
+.mood-input {
   transition:
-    background 0.6s ease,
-    background-color 0.6s ease,
-    border-color 0.6s ease,
-    box-shadow 0.6s ease,
-    color 0.6s ease;
+    background 0.4s ease,
+    background-color 0.4s ease,
+    border-color 0.4s ease,
+    box-shadow 0.4s ease,
+    color 0.4s ease;
 }
 
-/* Mood-aware gradient utilities */
+/* Mood-aware gradient & aesthetic utilities */
 .mood-gradient {
   background: linear-gradient(135deg, var(--mood-gradient-start), var(--mood-gradient-end));
 }
 
 .mood-gradient-text {
-  background: linear-gradient(135deg, var(--mood-gradient-start), var(--mood-gradient-end));
+  background: linear-gradient(135deg, var(--mood-btn-start), var(--mood-btn-end));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .mood-glow {
-  box-shadow: 0 0 20px var(--mood-glow), 0 0 60px var(--mood-glow);
+  box-shadow: 0 0 20px var(--mood-glow), 0 0 40px var(--mood-glow);
 }
 
 .mood-border {
@@ -173,6 +230,23 @@
 
 .mood-accent-text {
   color: var(--mood-accent);
+}
+
+/* Angry subtle animated border */
+[data-mood="angry"] .mood-angry-border {
+  animation: mood-border-pulse 3s ease-in-out infinite;
+}
+
+@keyframes mood-border-pulse {
+
+  0%,
+  100% {
+    border-color: rgba(217, 83, 30, 0.3);
+  }
+
+  50% {
+    border-color: rgba(255, 112, 67, 0.7);
+  }
 }
 
 @layer base {
@@ -329,18 +403,18 @@
 }
 
 .glass-card {
-  background: var(--card-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  border-radius: var(--radius-xl);
-  transition: transform 0.4s var(--ease-spring), box-shadow 0.4s ease;
+  background: var(--mood-card-bg, rgba(255, 255, 255, 0.7));
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 10px 40px var(--mood-glow, rgba(0, 0, 0, 0.05));
+  border-radius: 30px;
+  transition: transform 0.4s ease, box-shadow 0.4s ease, background-color 0.4s ease, border-color 0.4s ease;
 }
 
 .glass-card:hover {
-  transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
+  transform: translateY(-3px);
+  box-shadow: 0 15px 45px var(--mood-glow-strong, rgba(0, 0, 0, 0.15));
 }
 
 .glass-dark {
@@ -351,25 +425,41 @@
 }
 
 .glass-input {
-  background: var(--input-bg);
+  background: var(--mood-card-bg, #FFFFFF);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--mood-accent, var(--border-color));
   border-radius: var(--radius-md);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
 }
 
 .glass-input:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(255, 77, 136, 0.15);
+  border-color: var(--mood-accent-hover, var(--color-primary));
+  box-shadow: 0 0 0 3px var(--mood-glow);
   outline: none;
+}
+
+/* Primary Button using mood gradient */
+.btn-primary {
+  background: linear-gradient(135deg, var(--mood-btn-start), var(--mood-btn-end));
+  color: #FFFFFF;
+  border: none;
+  box-shadow: 0 4px 15px var(--mood-glow);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--mood-accent-hover), var(--mood-btn-start));
+  box-shadow: 0 6px 20px var(--mood-glow-strong);
+  transform: translateY(-1px);
 }
 
 /* ===================================================================
    GRADIENTS
    =================================================================== */
 .gradient-primary {
-  background: linear-gradient(135deg, #FF4D88, #8B5CF6);
+  background: linear-gradient(135deg, var(--mood-btn-start, #FF4D88), var(--mood-btn-end, #8B5CF6));
+  transition: background 0.4s ease;
 }
 
 .gradient-secondary {
@@ -427,49 +517,117 @@
    ANIMATIONS
    =================================================================== */
 @keyframes float {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  33% { transform: translateY(-12px) rotate(1deg); }
-  66% { transform: translateY(6px) rotate(-1deg); }
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  33% {
+    transform: translateY(-12px) rotate(1deg);
+  }
+
+  66% {
+    transform: translateY(6px) rotate(-1deg);
+  }
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(255, 77, 136, 0.2); }
-  50% { box-shadow: 0 0 40px rgba(255, 77, 136, 0.4), 0 0 80px rgba(255, 77, 136, 0.1); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 20px rgba(255, 77, 136, 0.2);
+  }
+
+  50% {
+    box-shadow: 0 0 40px rgba(255, 77, 136, 0.4), 0 0 80px rgba(255, 77, 136, 0.1);
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 @keyframes blob-morph {
-  0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
-  25% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
-  50% { border-radius: 50% 60% 30% 60% / 30% 60% 70% 40%; }
-  75% { border-radius: 60% 40% 60% 30% / 60% 40% 30% 60%; }
+
+  0%,
+  100% {
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+  }
+
+  25% {
+    border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%;
+  }
+
+  50% {
+    border-radius: 50% 60% 30% 60% / 30% 60% 70% 40%;
+  }
+
+  75% {
+    border-radius: 60% 40% 60% 30% / 60% 40% 30% 60%;
+  }
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes heartbeat {
-  0%, 100% { transform: scale(1); }
-  14% { transform: scale(1.15); }
-  28% { transform: scale(1); }
-  42% { transform: scale(1.15); }
-  70% { transform: scale(1); }
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  14% {
+    transform: scale(1.15);
+  }
+
+  28% {
+    transform: scale(1);
+  }
+
+  42% {
+    transform: scale(1.15);
+  }
+
+  70% {
+    transform: scale(1);
+  }
 }
 
 .animate-float {
@@ -481,12 +639,10 @@
 }
 
 .animate-shimmer {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.08) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.08) 50%,
+      transparent 100%);
   background-size: 200% 100%;
   animation: shimmer 2s infinite;
 }
@@ -508,11 +664,198 @@
 }
 
 /* Staggered animations */
-.stagger-1 { animation-delay: 0.1s; }
-.stagger-2 { animation-delay: 0.2s; }
-.stagger-3 { animation-delay: 0.3s; }
-.stagger-4 { animation-delay: 0.4s; }
-.stagger-5 { animation-delay: 0.5s; }
+.stagger-1 {
+  animation-delay: 0.1s;
+}
+
+.stagger-2 {
+  animation-delay: 0.2s;
+}
+
+.stagger-3 {
+  animation-delay: 0.3s;
+}
+
+.stagger-4 {
+  animation-delay: 0.4s;
+}
+
+.stagger-5 {
+  animation-delay: 0.5s;
+}
+
+/* ===================================================================
+   MOOD BACKGROUND ANIMATIONS (Pure CSS — compositor-only)
+   All use transform + opacity only for 60fps.
+   =================================================================== */
+
+/* Float upward — hearts (love) */
+@keyframes mood-float-up {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.5);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 0.7;
+    transform: translateY(-10vh) translateX(5px) scale(1);
+  }
+
+  50% {
+    opacity: 0.5;
+    transform: translateY(-50vh) translateX(-10px) scale(0.9);
+  }
+
+  100% {
+    transform: translateY(-105vh) translateX(8px) scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* Gentle drift — leaves (normal) */
+@keyframes mood-leaf-drift {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg) scale(0.8);
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.6;
+    transform: translateY(-8vh) translateX(15px) rotate(25deg) scale(1);
+  }
+
+  50% {
+    opacity: 0.4;
+    transform: translateY(-40vh) translateX(-20px) rotate(-15deg) scale(0.9);
+  }
+
+  100% {
+    transform: translateY(-90vh) translateX(10px) rotate(30deg) scale(0.5);
+    opacity: 0;
+  }
+}
+
+/* Very slow circle float — sad */
+@keyframes mood-slow-float {
+
+  0%,
+  100% {
+    transform: translateY(0) translateX(0) scale(1);
+    opacity: 0.1;
+  }
+
+  25% {
+    transform: translateY(-12px) translateX(8px) scale(1.1);
+    opacity: 0.25;
+  }
+
+  50% {
+    transform: translateY(-5px) translateX(-6px) scale(0.95);
+    opacity: 0.15;
+  }
+
+  75% {
+    transform: translateY(-18px) translateX(4px) scale(1.05);
+    opacity: 0.2;
+  }
+}
+
+/* Dust drift — sad */
+@keyframes mood-dust {
+
+  0%,
+  100% {
+    transform: translateY(0) translateX(0);
+    opacity: 0.05;
+  }
+
+  33% {
+    transform: translateY(-6px) translateX(4px);
+    opacity: 0.15;
+  }
+
+  66% {
+    transform: translateY(-3px) translateX(-5px);
+    opacity: 0.08;
+  }
+}
+
+/* Ember pulse — angry */
+@keyframes mood-ember {
+
+  0%,
+  100% {
+    transform: scale(0.8) translateY(0);
+    opacity: 0.1;
+  }
+
+  40% {
+    transform: scale(1.3) translateY(-8px);
+    opacity: 0.35;
+  }
+
+  70% {
+    transform: scale(0.9) translateY(-4px);
+    opacity: 0.15;
+  }
+}
+
+/* Breathing glow — love */
+@keyframes mood-glow-breathe {
+
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.3;
+    transform: scale(1.05);
+  }
+}
+
+/* Sparkle twinkle — love */
+@keyframes mood-sparkle {
+
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5) rotate(0deg);
+  }
+
+  25% {
+    opacity: 0.8;
+    transform: scale(1) rotate(90deg);
+  }
+
+  50% {
+    opacity: 0;
+    transform: scale(0.5) rotate(180deg);
+  }
+
+  75% {
+    opacity: 0.6;
+    transform: scale(0.9) rotate(270deg);
+  }
+}
+
+/* Base class for all mood particles */
+.mood-particle {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+  z-index: 0;
+}
+
+/* Mood background layer — the full-screen gradient mesh */
+.mood-bg-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.6s ease;
+}
 
 /* ===================================================================
    FLOATING BLOBS (Background decoration)
@@ -559,14 +902,29 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #FF4D88, #8B5CF6);
+  background: linear-gradient(135deg, #8B5CF6, #FF4D88);
   color: white;
-  box-shadow: 0 4px 15px rgba(255, 77, 136, 0.3);
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
 }
 
 .btn-primary:hover {
-  box-shadow: 0 6px 25px rgba(255, 77, 136, 0.45);
-  transform: translateY(-1px);
+  background: linear-gradient(135deg, #FF4D88, #8B5CF6);
+  /* Reversed gradient */
+  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.5);
+  /* Lift glow */
+  transform: translateY(-2px);
+}
+
+/* AppLayout Buttons (Mood Aware) */
+.app-layout .btn-primary {
+  background: linear-gradient(135deg, var(--mood-btn-start, #8B5CF6), var(--mood-btn-end, #FF4D88));
+  box-shadow: 0 4px 15px var(--mood-glow, rgba(139, 92, 246, 0.3));
+}
+
+.app-layout .btn-primary:hover {
+  background: linear-gradient(135deg, var(--mood-btn-end, #FF4D88), var(--mood-btn-start, #8B5CF6));
+  box-shadow: 0 8px 25px var(--mood-glow-strong, rgba(139, 92, 246, 0.5));
+  transform: translateY(-2px);
 }
 
 .btn-secondary {
@@ -707,12 +1065,10 @@
    SKELETON LOADING
    =================================================================== */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--bg-tertiary) 0%,
-    var(--border-color) 50%,
-    var(--bg-tertiary) 100%
-  );
+  background: linear-gradient(90deg,
+      var(--bg-tertiary) 0%,
+      var(--border-color) 50%,
+      var(--bg-tertiary) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
   border-radius: var(--radius-md);
@@ -775,6 +1131,7 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

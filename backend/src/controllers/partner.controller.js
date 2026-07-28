@@ -1,7 +1,6 @@
 import * as inviteService from '../services/invite.service.js';
 import * as relationshipService from '../services/relationship.service.js';
-import Relationship from '../models/Relationship.js';
-import User from '../models/User.js';
+import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { sendInvitationAcceptedEmail } from '../services/email.service.js';
 import { emitToCouple } from '../socket/socket.js';
@@ -12,7 +11,7 @@ import logger from '../utils/logger.js';
  */
 export const createInviteCode = async (req, res, next) => {
   try {
-    const invite = await inviteService.createInvite(req.user._id);
+    const invite = await inviteService.createInvite(req.user.id);
     logger.info(`Invite code generated: ${invite.code} by user ${req.user.name}`);
     return sendSuccess(res, 'Invite code generated successfully.', {
       inviteCode: invite.code,
@@ -29,7 +28,7 @@ export const createInviteCode = async (req, res, next) => {
  */
 export const getActiveInvite = async (req, res, next) => {
   try {
-    const invite = await inviteService.getInvite(req.user._id);
+    const invite = await inviteService.getInvite(req.user.id);
     if (!invite) {
       return sendSuccess(res, 'No active invite code found.', { invite: null });
     }
@@ -54,11 +53,11 @@ export const joinPartner = async (req, res, next) => {
     }
 
     const { relationship, partner } = await relationshipService.joinRelationship(
-      req.user._id,
+      req.user.id,
       code
     );
 
-    logger.info(`Users connected: ID ${relationship._id} between ${partner.name} and ${req.user.name}`);
+    logger.info(`Users connected: ID ${relationship.id} between ${partner.name} and ${req.user.name}`);
 
     // Email partner (inviter) about successful connect
     try {
@@ -69,7 +68,7 @@ export const joinPartner = async (req, res, next) => {
 
     // Broadcast live dashboard join event via Socket room
     try {
-      emitToCouple(relationship._id, 'partner_joined', {
+      emitToCouple(relationship.id, 'partner_joined', {
         relationship,
         partner: req.user,
       });
@@ -100,7 +99,10 @@ export const getPartnerStatus = async (req, res, next) => {
       });
     }
 
-    const relationship = await Relationship.findById(req.user.relationshipId);
+    const relationship = await prisma.relationship.findUnique({
+      where: { id: req.user.relationshipId }
+    });
+    
     if (!relationship) {
       return sendSuccess(res, 'Not connected.', {
         connected: false,
@@ -111,12 +113,12 @@ export const getPartnerStatus = async (req, res, next) => {
     }
 
     // Identify the partner
-    const partnerId = req.user._id.toString() === relationship.partnerOne.toString()
-      ? relationship.partnerTwo
-      : relationship.partnerOne;
+    const partnerId = req.user.id === relationship.partnerOneId
+      ? relationship.partnerTwoId
+      : relationship.partnerOneId;
 
     if (!partnerId) {
-      // Pending state (partnerOne is set but partnerTwo is null)
+      // Pending state (partnerOneId is set but partnerTwoId is null)
       return sendSuccess(res, 'Awaiting partner to connect.', {
         connected: false,
         paired: false,
@@ -125,7 +127,13 @@ export const getPartnerStatus = async (req, res, next) => {
       });
     }
 
-    const partner = await User.findById(partnerId, '-password');
+    const partner = await prisma.user.findUnique({
+      where: { id: partnerId }
+    });
+    
+    if (partner) {
+      delete partner.password;
+    }
 
     return sendSuccess(res, 'Connection status fetched successfully.', {
       connected: true,
@@ -145,7 +153,7 @@ export const disconnectPartner = async (req, res, next) => {
   try {
     const relationshipId = req.user.relationshipId;
     
-    await relationshipService.disconnectRelationship(req.user._id);
+    await relationshipService.disconnectRelationship(req.user.id);
     logger.info(`Relationship space disconnected: ID ${relationshipId} by user ${req.user.name}`);
 
     // Broadcast disconnection event via socket
@@ -170,7 +178,7 @@ export const disconnectPartner = async (req, res, next) => {
  */
 export const regenerateInviteCode = async (req, res, next) => {
   try {
-    const invite = await inviteService.regenerateInvite(req.user._id);
+    const invite = await inviteService.regenerateInvite(req.user.id);
     logger.info(`Invite code regenerated: ${invite.code} by user ${req.user.name}`);
     return sendSuccess(res, 'Invite code regenerated successfully.', {
       inviteCode: invite.code,
