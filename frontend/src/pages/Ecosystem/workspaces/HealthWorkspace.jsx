@@ -16,9 +16,9 @@ export default function HealthWorkspace() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-2xl border border-blue-100 dark:border-blue-900 flex flex-col items-center justify-center text-center space-y-2">
-          <Droplet className="w-8 h-8 text-blue-500" />
-          <div className="font-bold text-blue-900 dark:text-blue-100">Water Tracker</div>
+        <div className="bg-[var(--color-primary)]/10 p-6 rounded-2xl border border-[var(--color-primary)]/20 flex flex-col items-center justify-center text-center space-y-2">
+          <Droplet className="w-8 h-8 text-[var(--color-primary)]" />
+          <div className="font-bold text-[var(--text-primary)]">Water Tracker</div>
         </div>
         <div className="bg-purple-50 dark:bg-purple-900/20 p-6 rounded-2xl border border-purple-100 dark:border-purple-900 flex flex-col items-center justify-center text-center space-y-2">
           <Moon className="w-8 h-8 text-purple-500" />

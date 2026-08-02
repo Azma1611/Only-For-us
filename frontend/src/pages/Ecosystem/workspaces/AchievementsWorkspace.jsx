@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 
 const BADGES = [
   { id: '7_day_streak', title: '7 Day Streak', icon: <Zap className="w-8 h-8" />, color: 'text-yellow-500', bg: 'bg-yellow-50 dark:bg-yellow-900/20', border: 'border-yellow-200 dark:border-yellow-900' },
-  { id: 'goal_master', title: 'Goal Master', icon: <Target className="w-8 h-8" />, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-900' },
+  { id: 'goal_master', title: 'Goal Master', icon: <Target className="w-8 h-8" />, color: 'text-[var(--color-primary)]', bg: 'bg-[var(--color-primary)]/10', border: 'border-[var(--color-primary)]/20' },
   { id: 'health_hero', title: 'Health Hero', icon: <Heart className="w-8 h-8" />, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-900/20', border: 'border-rose-200 dark:border-rose-900' },
   { id: 'perfect_week', title: 'Perfect Week', icon: <Star className="w-8 h-8" />, color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-900' },
 ];

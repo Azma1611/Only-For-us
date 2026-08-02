@@ -5,7 +5,7 @@ import {
   MoreVertical, Reply, Edit, Trash2, Copy, Search, 
   Volume2, VolumeX, Pause, Play, Square, Trash, 
   Download, Image as ImageIcon, FileText, Video as VideoIcon, 
-  ArrowDown, Eye
+  ArrowDown, Eye, Heart, Calendar, Target, Smile, Sparkles, Flame, Gift, Clock, Music, CloudSun, Camera, Pin, Phone
 } from 'lucide-react';
 
 import Button from '@/components/ui/Button';
@@ -14,6 +14,10 @@ import useChatStore from '@/store/chatStore';
 import useSocketStore from '@/store/socketStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import chatService from '@/services/chatService';
+import useMusicStore from '@/store/musicStore';
+import SharedMusicPlayer from '@/components/chat/SharedMusicPlayer';
+import useChatThemeStore from '@/store/chatThemeStore';
+import ChatThemeModal from '@/components/chat/ChatThemeModal';
 
 // Format message timestamps
 const formatMessageTime = (dateStr) => {
@@ -218,7 +222,11 @@ export default function ChatPage() {
   const [inputText, setInputText] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
+  const { currentSong, isPlaying: isMusicPlaying, progress: musicProgress, togglePlay: toggleMusicPlay, isPlayerOpen, setIsPlayerOpen } = useMusicStore();
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const { wallpaper } = useChatThemeStore();
   
   // Media uploads states
   const [uploadProgress, setUploadProgress] = useState(false);
@@ -548,56 +556,120 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-160px)] lg:h-[calc(100vh-88px)] bg-[var(--bg-primary)] rounded-3xl overflow-hidden border border-[var(--border-color)] shadow-soft relative">
+    /* TELEGRAM / DISCORD / WHATSAPP WEB DESKTOP MESSENGER 3-COLUMN RESPONSIVE LAYOUT */
+    /* Left Sidebar (80px) is handled by AppLayout.jsx / Sidebar.jsx */
+    <div className="w-full h-[calc(100dvh-100px)] lg:h-[calc(100vh-80px)] flex bg-[var(--bg-primary)] overflow-hidden">
       
-      {/* 1. CHAT MAIN PANEL */}
-      <div className="flex-1 flex flex-col h-full bg-[var(--bg-secondary)] relative">
+      {/* LEFT COLUMN: CHAT CONVERSATION AREA (flex-1 width, left side) */}
+      <div className="flex-1 flex flex-col h-full bg-[var(--bg-primary)] relative overflow-hidden border-r border-[var(--border-color)]">
         
-        {/* TOP PANEL HEADER */}
-        <div className="h-16 lg:h-20 border-b border-[var(--border-color)] px-4 lg:px-6 flex items-center justify-between glass-card sticky top-0 z-20">
-          <div className="flex items-center gap-3">
+        {/* STICKY CHAT HEADER (sticky top-0 z-20) */}
+        <div className="h-16 border-b border-[var(--border-color)] px-6 flex items-center justify-between bg-[var(--bg-secondary)]/90 backdrop-blur-md sticky top-0 z-20">
+          
+          {/* Top row left: Partner Avatar, Partner Name, Online Status */}
+          <div className="flex items-center gap-3.5">
             <div className="relative">
-              <div className="w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary)] flex items-center justify-center font-bold text-lg border border-[var(--border-color)]">
+              <div className="w-10 h-10 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary)] flex items-center justify-center font-bold text-lg border border-[var(--border-color)] shadow-inner">
                 {partner?.name?.charAt(0) || 'P'}
               </div>
               <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[var(--bg-secondary)] ${partnerOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
             </div>
-            
             <div>
-              <h3 className="font-display font-bold text-sm lg:text-base text-[var(--text-primary)]">
+              <h3 className="font-display font-bold text-base text-[var(--text-primary)] leading-tight">
                 {partner?.name || 'My Partner'}
               </h3>
-              <p className="text-[11px] text-[var(--text-tertiary)] font-medium">
+              <p className="text-xs font-medium text-[var(--text-tertiary)] flex items-center gap-1.5 mt-0.5">
                 {partnerOnline ? (
-                  <span className="text-emerald-500 font-semibold">Active Now</span>
-                ) : partnerLastSeen ? (
-                  `Last seen ${new Date(partnerLastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                    Active Now
+                  </span>
                 ) : (
-                  'Offline'
+                  <span>Offline</span>
                 )}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Search toggler */}
+          {/* Far right ONLY these icons: 📹 Video Call, 📞 Voice Call, 🔍 Search, 🔊 Volume, ⋮ More */}
+          <div className="flex items-center gap-1">
             <button 
+              type="button"
+              onClick={() => alert('Initiating Video Call with ' + (partner?.name || 'Partner') + '...')}
+              className="p-2.5 rounded-xl hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+              title="Video Call"
+            >
+              <VideoIcon className="w-5 h-5" />
+            </button>
+
+            <button 
+              type="button"
+              onClick={() => alert('Initiating Voice Call with ' + (partner?.name || 'Partner') + '...')}
+              className="p-2.5 rounded-xl hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+              title="Voice Call"
+            >
+              <Phone className="w-5 h-5" />
+            </button>
+
+            <button 
+              type="button"
               onClick={() => setSearchOpen(!searchOpen)}
-              className="p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] rounded-xl transition-all"
-              title="Search chat"
+              className={`p-2.5 rounded-xl transition-colors ${searchOpen ? 'bg-[var(--color-primary)] text-white' : 'hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--color-primary)]'}`}
+              title="Search Messages"
             >
               <Search className="w-5 h-5" />
             </button>
 
-            {/* Notification mute toggler */}
-            <button 
-              onClick={toggleMute}
-              className="p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] rounded-xl transition-all"
-              title={muted ? 'Unmute sound' : 'Mute sound'}
-            >
-              {muted ? <VolumeX className="w-5 h-5 text-red-400" /> : <Volume2 className="w-5 h-5" />}
-            </button>
+            <div className="relative">
+              <button 
+                type="button"
+                onClick={() => setMoreMenuOpen(!moreMenuOpen)}
+                className="p-2.5 rounded-xl hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+                title="More Options"
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
+              {moreMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-medium py-1.5 z-50">
+                  <button 
+                    onClick={() => { setMoreMenuOpen(false); setIsPlayerOpen(!isPlayerOpen); }}
+                    className="w-full text-left px-4 py-2.5 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] font-medium flex items-center gap-2.5 transition-colors"
+                  >
+                    <Music className="w-4 h-4 text-purple-500 shrink-0" />
+                    <span>Shared Music Player</span>
+                  </button>
+                  <button 
+                    onClick={() => { setMoreMenuOpen(false); setShowThemeModal(true); }}
+                    className="w-full text-left px-4 py-2.5 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] font-medium flex items-center gap-2.5 transition-colors"
+                  >
+                    <ImageIcon className="w-4 h-4 text-pink-500 shrink-0" />
+                    <span>Chat Background</span>
+                  </button>
+                  <button 
+                    onClick={() => { setMoreMenuOpen(false); toggleMute(); }}
+                    className="w-full text-left px-4 py-2.5 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] font-medium flex items-center gap-2.5 transition-colors"
+                  >
+                    {muted ? <VolumeX className="w-4 h-4 text-red-400 shrink-0" /> : <Volume2 className="w-4 h-4 text-blue-500 shrink-0" />}
+                    <span>{muted ? 'Unmute Sounds' : 'Mute Sounds'}</span>
+                  </button>
+                  <div className="my-1 border-t border-[var(--border-color)]/60" />
+                  <button 
+                    onClick={() => { setMoreMenuOpen(false); fetchMessages(1, 30); }}
+                    className="w-full text-left px-4 py-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] font-medium"
+                  >
+                    Refresh Messages
+                  </button>
+                  <button 
+                    onClick={() => { setMoreMenuOpen(false); alert('Conversation Exported'); }}
+                    className="w-full text-left px-4 py-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] font-medium"
+                  >
+                    Export Conversation
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
+
         </div>
 
         {/* SEARCH OVERLAY BAR */}
@@ -638,8 +710,25 @@ export default function ChatPage() {
         <div 
           ref={chatContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 space-y-4 no-scrollbar scroll-smooth"
+          className="flex-1 overflow-y-auto px-4 lg:px-6 py-3 space-y-2 no-scrollbar scroll-smooth relative"
+          style={
+            wallpaper?.type === 'image' && wallpaper.value
+              ? {
+                  backgroundImage: `url(${wallpaper.value})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                  backgroundAttachment: 'local'
+                }
+              : wallpaper?.type === 'gradient' && wallpaper.value
+              ? {
+                  background: wallpaper.value
+                }
+              : undefined
+          }
         >
+          {wallpaper?.type === 'image' && wallpaper.value && (
+            <div className="absolute inset-0 bg-black/35 pointer-events-none z-0" />
+          )}
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-full space-y-3">
               <span className="relative flex h-8 w-8">
@@ -657,7 +746,7 @@ export default function ChatPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="max-w-[850px] w-full mx-auto space-y-4">
               {isLoadingMore && (
                 <div className="text-center text-xs text-[var(--text-tertiary)] py-2 font-medium">
                   Loading older messages...
@@ -667,7 +756,7 @@ export default function ChatPage() {
               {groupedMessages.map((item) => {
                 if (item.type === 'separator') {
                   return (
-                    <div key={item.id} className="flex justify-center my-6">
+                    <div key={item.id} className="flex justify-center my-6 relative z-10">
                       <span className="px-3.5 py-1 text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider bg-[var(--bg-tertiary)] border border-[var(--border-color)]/60 rounded-full shadow-sm">
                         {item.label}
                       </span>
@@ -687,7 +776,7 @@ export default function ChatPage() {
                   <div 
                     key={msg.id} 
                     id={`msg-${msg.id}`}
-                    className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group relative transition-colors duration-500 ${isHighlighted ? 'bg-[var(--color-primary-50)]/45 rounded-2xl p-2' : ''}`}
+                    className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group relative z-10 transition-colors duration-500 ${isHighlighted ? 'bg-[var(--color-primary-50)]/45 rounded-2xl p-2' : ''}`}
                   >
                     
                     {/* Quoted Message display above bubble */}
@@ -702,13 +791,13 @@ export default function ChatPage() {
                       </div>
                     )}
 
-                    <div className={`flex items-center gap-2 max-w-[75%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
+                    <div className={`flex items-center gap-2 max-w-[65%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
                       
                       {/* BUBBLE WRAPPER */}
-                      <div className={`relative px-4 py-3 rounded-2xl shadow-sm text-sm border ${
+                      <div className={`relative px-3.5 py-2 rounded-2xl shadow-sm text-sm border ${
                         isOwn 
                           ? 'gradient-primary text-white border-transparent rounded-tr-sm' 
-                          : 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border-[var(--border-color)] rounded-tl-sm'
+                          : 'bg-white dark:bg-[#1E293B] text-[var(--text-primary)] border-[var(--border-color)] rounded-tl-sm'
                       }`}>
                         
                         {/* Text Content */}
@@ -906,8 +995,8 @@ export default function ChatPage() {
         )}
 
         {/* BOTTOM INPUT TRAY PANEL */}
-        <div className="border-t border-[var(--border-color)] px-4 py-4 glass-card sticky bottom-0 z-20">
-          <div className="max-w-6xl mx-auto space-y-3">
+        <div className="border-t border-[var(--border-color)] px-4 lg:px-6 py-3 bg-[var(--bg-secondary)]/90 backdrop-blur-md sticky bottom-0 z-20">
+          <div className="w-full space-y-2.5">
             
             {/* Reply active quoted preview */}
             {replyTo && (
@@ -1094,53 +1183,330 @@ export default function ChatPage() {
                   </AnimatePresence>
                 </div>
 
+                {/* 2. 😊 Emoji Button */}
+                <button 
+                  type="button"
+                  onClick={() => setInputText((prev) => prev + '😊')}
+                  className="p-2 text-lg hover:scale-125 transition-transform flex-shrink-0"
+                  title="Add Emoji"
+                >
+                  😊
+                </button>
+
+                {/* 3. Text Input (9999px rounded pill) */}
                 <div className="flex-1 relative flex items-center">
                   <input 
                     type="text"
                     value={inputText}
                     onChange={handleInputChange}
                     placeholder={editingMessage ? "Edit message..." : "Write a sweet message..."}
-                    className="w-full px-5 py-3.5 border border-[var(--border-color)] rounded-2xl bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] pr-12 font-medium"
+                    className="w-full px-5 py-3 border border-[var(--border-color)] rounded-[9999px] bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/40 font-medium"
                   />
-                  <div className="absolute right-3">
-                    <button 
-                      type="button"
-                      onClick={() => setInputText((prev) => prev + '💕')}
-                      className="p-1 text-base hover:scale-125 transition-transform"
-                      title="Heart emoji"
-                    >
-                      💕
-                    </button>
-                  </div>
                 </div>
 
-                <div className="flex-shrink-0 flex items-center gap-2">
-                  {!inputText.trim() && !attachmentPreview ? (
-                    <button 
-                      type="button"
-                      onClick={startRecording}
-                      className="p-3 bg-[var(--bg-tertiary)] text-[var(--color-primary)] hover:bg-[var(--color-primary-50)] rounded-full transition-all"
-                      title="Record Voice"
-                    >
-                      <Mic className="w-5.5 h-5.5" />
-                    </button>
-                  ) : (
-                    <button 
-                      type="submit"
-                      className="p-3 bg.5 bg-[var(--color-primary)] hover:opacity-90 text-white rounded-full transition-all shadow-md flex items-center justify-center"
-                      title="Send message"
-                    >
-                      <Send className="w-5 h-5 fill-current" />
-                    </button>
-                  )}
-                </div>
+                {/* 4. 🎤 Voice Button */}
+                <button 
+                  type="button"
+                  onClick={startRecording}
+                  className="p-2.5 text-[var(--text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--bg-tertiary)] rounded-full transition-all flex-shrink-0"
+                  title="Record Voice"
+                >
+                  <Mic className="w-5 h-5" />
+                </button>
+
+                {/* 5. ❤️ Quick Love Reaction Button */}
+                <button 
+                  type="button"
+                  onClick={() => {
+                    const loveMsgs = [
+                      "❤️ I love you so much!",
+                      "💖 You're my favorite person!",
+                      "💕 Thinking of you right now!",
+                      "💘 Sending you the biggest hug!"
+                    ];
+                    const randomLove = loveMsgs[Math.floor(Math.random() * loveMsgs.length)];
+                    emitSendMessage(randomLove, 'text');
+                  }}
+                  className="p-2.5 text-pink-500 hover:scale-125 transition-transform flex-shrink-0"
+                  title="Send Love Heart"
+                >
+                  <Heart className="w-5 h-5 fill-current" />
+                </button>
+
+                {/* 6. ➡️ Send Button */}
+                <button 
+                  type="submit"
+                  disabled={!inputText.trim() && !attachmentPreview}
+                  className={`p-3 rounded-full transition-all shadow-md flex items-center justify-center flex-shrink-0 ${
+                    inputText.trim() || attachmentPreview 
+                      ? 'gradient-primary hover:opacity-90 text-white scale-105' 
+                      : 'bg-[var(--bg-tertiary)] text-[var(--text-tertiary)] opacity-60'
+                  }`}
+                  title="Send message"
+                >
+                  <Send className="w-5 h-5 fill-current" />
+                </button>
               </form>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT PANEL: PARTNER & RELATIONSHIP SPACE (Fixed width 380-420px on right side) */}
+      <div className="w-full md:w-[340px] lg:w-[380px] xl:w-[420px] flex-shrink-0 border-l border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-xl h-full overflow-y-auto no-scrollbar p-5 space-y-4">
+        
+        {/* 1. ❤️ PARTNER ONLINE / OFFLINE STATUS CARD */}
+        <div className="p-5 rounded-[28px] glass-card border border-[var(--border-color)] shadow-soft relative overflow-hidden group hover:shadow-medium transition-all">
+          <div className="flex items-center justify-between mb-3.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] flex items-center gap-1.5">
+              <Heart className="w-3.5 h-3.5 text-pink-500 fill-pink-500" />
+              Partner Status
+            </span>
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+              partnerOnline 
+                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' 
+                : 'bg-slate-500/10 text-slate-500 border-slate-500/20'
+            }`}>
+              {partnerOnline ? '❤️ Online' : '🌙 Offline'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3.5">
+            <div className="relative flex-shrink-0">
+              <div className="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center text-white font-bold text-xl shadow-md">
+                {partner?.name?.charAt(0) || 'P'}
+              </div>
+              <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[var(--bg-secondary)] ${partnerOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-display font-bold text-base text-[var(--text-primary)] truncate">
+                {partner?.name || 'My Partner'}
+              </h4>
+              <p className="text-xs text-emerald-500 font-semibold mt-0.5 flex items-center gap-1">
+                <span>💭 Thinking of you</span>
+              </p>
+              <p className="text-[11px] text-[var(--text-tertiary)] mt-1">
+                📍 Location: Home • In sync ✨
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. 🎵 CURRENTLY PLAYING SONG — LISTEN TOGETHER */}
+        <div className="p-5 rounded-[28px] glass-card border border-[var(--border-color)] shadow-soft hover:shadow-medium transition-all relative overflow-hidden group">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] flex items-center gap-1.5">
+              <Music className="w-3.5 h-3.5 text-purple-500 animate-pulse" />
+              Listening Together 🎧
+            </span>
+            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-500 border border-purple-500/20">
+              Live Synced
+            </span>
+          </div>
+
+          <div 
+            onClick={() => setIsPlayerOpen(true)}
+            className="p-3.5 rounded-2xl bg-[var(--bg-tertiary)]/80 border border-[var(--border-color)] flex items-center gap-3.5 cursor-pointer hover:border-[var(--color-primary)] transition-colors"
+          >
+            <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md flex-shrink-0 ${isMusicPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }}>
+              {currentSong?.albumCover ? (
+                <img src={currentSong.albumCover} alt={currentSong.title} className="w-full h-full object-cover rounded-xl" />
+              ) : (
+                <Music className="w-6 h-6" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h5 className="font-bold text-xs text-[var(--text-primary)] truncate">
+                {currentSong?.title || 'Until I Found You'}
+              </h5>
+              <p className="text-[11px] text-[var(--text-tertiary)] truncate">
+                {currentSong?.artist || 'Stephen Sanchez • Love Playlist'}
+              </p>
+              {/* Interactive audio scrubber */}
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex-1 h-1.5 rounded-full bg-[var(--border-color)] overflow-hidden">
+                  <div 
+                    className="h-full gradient-primary rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, ((musicProgress || 0) / (currentSong?.duration || 180)) * 100)}%` }}
+                  />
+                </div>
+                <span className="text-[9px] font-semibold text-[var(--text-tertiary)]">
+                  {Math.floor((musicProgress || 0) / 60)}:{String(Math.floor((musicProgress || 0) % 60)).padStart(2, '0')}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Play / Pause Listening Controls */}
+          <div className="mt-3.5 flex items-center justify-between px-1">
+            <div className="flex items-center gap-1.5 cursor-pointer" onClick={() => setIsPlayerOpen(true)}>
+              {[1, 2, 3, 4, 5].map((bar) => (
+                <div
+                  key={bar}
+                  className={`w-1 rounded-full bg-[var(--color-primary)] transition-all duration-300 ${
+                    isMusicPlaying 
+                      ? (bar % 2 === 0 ? 'h-4 animate-bounce' : 'h-3 animate-pulse') 
+                      : 'h-1.5 opacity-40'
+                  }`}
+                />
+              ))}
+              <span className="text-[10px] font-medium text-[var(--text-secondary)] ml-1">
+                {isMusicPlaying ? 'Both can hear the song 🎶' : 'Click to open music room'}
+              </span>
+            </div>
+
+            <button
+              onClick={() => toggleMusicPlay()}
+              className="px-3.5 py-1.5 rounded-full gradient-primary text-white text-xs font-bold shadow-soft hover:opacity-90 flex items-center gap-1.5 transition-all"
+            >
+              {isMusicPlaying ? (
+                <>
+                  <Pause className="w-3.5 h-3.5 fill-current" /> Pause
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 fill-current" /> Listen
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* 3. 💌 PINNED LOVE MESSAGE */}
+        <div className="p-5 rounded-[28px] glass-card border border-[var(--border-color)] shadow-soft relative overflow-hidden group">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] flex items-center gap-1.5">
+              <Pin className="w-3.5 h-3.5 text-pink-500" />
+              Pinned Love Message
+            </span>
+            <span className="text-xs">💌</span>
+          </div>
+          
+          <div className="p-3.5 rounded-2xl bg-[var(--color-primary)]/5 border border-[var(--color-primary)]/20 text-xs italic text-[var(--text-primary)] leading-relaxed">
+            &ldquo;You are my favorite part of every single day. No matter how busy life gets, my heart is always with you!&rdquo;
+            <div className="mt-2 text-right font-bold not-italic text-[10px] text-[var(--color-primary)]">
+              — Pinned Forever ✨
+            </div>
+          </div>
+        </div>
+
+        {/* 4. 🌤 LOCAL WEATHER CARD */}
+        <div className="p-4 rounded-[24px] glass-card border border-[var(--border-color)] shadow-soft flex items-center justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 flex-shrink-0">
+              <CloudSun className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-sm text-[var(--text-primary)]">72°F / 22°C</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500">Sunny</span>
+              </div>
+              <p className="text-[11px] text-[var(--text-tertiary)] mt-0.5">Partner&apos;s Local Weather 🌤</p>
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">Clear ☀️</span>
+        </div>
+
+        {/* 5. 📅 TODAY'S SHARED SCHEDULE */}
+        <div className="p-5 rounded-[28px] glass-card border border-[var(--border-color)] shadow-soft relative overflow-hidden">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-purple-500" />
+              Today&apos;s Shared Schedule
+            </span>
+            <button 
+              onClick={() => alert('Opening Couple Calendar...')} 
+              className="text-xs font-bold text-[var(--color-primary)] hover:underline"
+            >
+              View All
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="p-3 rounded-2xl bg-[var(--bg-tertiary)]/70 border border-[var(--border-color)] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-pink-500" />
+                <div>
+                  <h5 className="text-xs font-bold text-[var(--text-primary)]">Dinner & Starlight Movie 🍿</h5>
+                  <p className="text-[10px] text-[var(--text-tertiary)]">8:00 PM • Favorite Italian Spot</p>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500/10 text-pink-500">
+                Confirmed
+              </span>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[var(--bg-tertiary)]/70 border border-[var(--border-color)] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-purple-500" />
+                <div>
+                  <h5 className="text-xs font-bold text-[var(--text-primary)]">Goodnight Call 🌙</h5>
+                  <p className="text-[10px] text-[var(--text-tertiary)]">11:30 PM • Daily Ritual</p>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-500">
+                Daily
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* 6. 📷 LATEST SHARED PHOTO / MEMORY OF THE DAY */}
+        <div className="p-5 rounded-[28px] glass-card border border-[var(--border-color)] shadow-soft relative overflow-hidden group">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)] flex items-center gap-1.5">
+              <Camera className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              Latest Shared Photo
+            </span>
+            <span className="text-xs">📸</span>
+          </div>
+
+          <div className="relative rounded-2xl overflow-hidden aspect-video bg-gradient-to-tr from-pink-500/20 via-purple-500/20 to-indigo-500/20 border border-[var(--border-color)] flex flex-col items-center justify-center p-4 text-center group-hover:scale-[1.02] transition-transform">
+            <div className="w-12 h-12 rounded-full bg-white/20 dark:bg-black/20 backdrop-blur-md flex items-center justify-center mb-2 shadow-md">
+              <Camera className="w-6 h-6 text-[var(--color-primary)]" />
+            </div>
+            <p className="font-bold text-xs text-[var(--text-primary)]">Sunset Walk at the Beach 🌅</p>
+            <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Shared 2 days ago • 14 Loves ❤️</p>
+          </div>
+        </div>
+
+        {/* 7. 🔥 RELATIONSHIP STREAK & 8. 🎂 UPCOMING ANNIVERSARY (2-Column Grid) */}
+        <div className="grid grid-cols-2 gap-3">
+          {/* Relationship Streak Card */}
+          <div className="p-4 rounded-[24px] glass-card border border-[var(--border-color)] shadow-soft hover:shadow-medium hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Streak</span>
+              <Flame className="w-4 h-4 text-red-500 fill-red-500 animate-bounce" style={{ animationDuration: '2s' }} />
+            </div>
+            <div className="mt-2">
+              <div className="text-xl font-display font-black text-[var(--text-primary)]">128 Days</div>
+              <p className="text-[10px] font-semibold text-red-500 mt-0.5">🔥 On fire together</p>
+            </div>
+          </div>
+
+          {/* Upcoming Anniversaries Card */}
+          <div className="p-4 rounded-[24px] glass-card border border-[var(--border-color)] shadow-soft hover:shadow-medium hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Anniversary</span>
+              <Gift className="w-4 h-4 text-pink-500" />
+            </div>
+            <div className="mt-2">
+              <div className="text-xl font-display font-black text-[var(--text-primary)]">14 Days</div>
+              <p className="text-[10px] font-semibold text-pink-500 mt-0.5">🎂 Next celebration</p>
+            </div>
           </div>
         </div>
 
       </div>
 
+      <AnimatePresence>
+        {showThemeModal && (
+          <ChatThemeModal onClose={() => setShowThemeModal(false)} />
+        )}
+        {isPlayerOpen && (
+          <SharedMusicPlayer onClose={() => setIsPlayerOpen(false)} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

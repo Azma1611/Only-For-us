@@ -1,5 +1,16 @@
 import multer from 'multer';
 import { v2 as cloudinary } from 'cloudinary';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UPLOADS_DIR = path.join(__dirname, '../../uploads');
+
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
 // Configure Cloudinary
 cloudinary.config({
@@ -13,13 +24,27 @@ class CloudinaryStorage {
     this.cloudinary = opts.cloudinary;
   }
   _handleFile(req, file, cb) {
-    const isCloudinaryConfigured = !!process.env.CLOUDINARY_API_KEY;
+    const isCloudinaryConfigured = !!process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_KEY !== 'mock-key';
     if (!isCloudinaryConfigured) {
-      // Mock fallback if cloudinary keys aren't set
-      let resource_type = 'Media';
-      if (file.mimetype.startsWith('video/')) resource_type = 'Video';
-      file.path = `https://placehold.co/600x400/EEE/31343C?text=Mock+${resource_type}`;
-      cb(null, { path: file.path, size: 0 });
+      let folderName = 'memories';
+      if (file.mimetype.startsWith('audio/')) folderName = 'music';
+      const targetDir = path.join(UPLOADS_DIR, folderName);
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
+      }
+      const ext = path.extname(file.originalname) || '';
+      const filename = `${Date.now()}-${Math.round(Math.random() * 1E9)}${ext}`;
+      const filePath = path.join(targetDir, filename);
+      const writeStream = fs.createWriteStream(filePath);
+
+      file.stream.pipe(writeStream);
+      writeStream.on('finish', () => {
+        const fileUrl = `/uploads/${folderName}/${filename}`;
+        cb(null, { path: fileUrl, size: 0 });
+      });
+      writeStream.on('error', (err) => {
+        cb(err);
+      });
       return;
     }
     

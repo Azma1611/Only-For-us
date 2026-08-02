@@ -1,11 +1,15 @@
 import prisma from '../database/connection.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 
+const normalizeItem = (item) => item ? { ...item, _id: item.id } : null;
+const normalizeItems = (items) => Array.isArray(items) ? items.map(normalizeItem) : items;
+
 // Helper for socket events
 const emitMemoryUpdate = (req, type, action, data) => {
   const io = req.app.get('io');
   if (io && req.user && req.user.relationshipId) {
-    io.to(req.user.relationshipId.toString()).emit('memory_update', { type, action, data });
+    const payload = action === 'deleted' ? { _id: data._id || data.id, id: data._id || data.id } : normalizeItem(data);
+    io.to(req.user.relationshipId.toString()).emit('memory_update', { type, action, data: payload });
   }
 };
 
@@ -43,11 +47,12 @@ export const getMemories = async (req, res) => {
       }
       return {
         ...mem,
+        _id: mem.id,
         isLocked: false
       };
     });
 
-    sendSuccess(res, 'Success', { memories });
+    sendSuccess(res, 'Success', { memories: normalizeItems(memories) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -90,7 +95,7 @@ export const createMemory = async (req, res) => {
     });
     
     emitMemoryUpdate(req, 'memory', 'created', memory);
-    sendSuccess(res, 'Memory created successfully', { memory }, 201);
+    sendSuccess(res, 'Memory created successfully', { memory: normalizeItem(memory) }, 201);
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -126,7 +131,7 @@ export const updateMemory = async (req, res) => {
     });
 
     emitMemoryUpdate(req, 'memory', 'updated', memory);
-    sendSuccess(res, 'Success', { memory });
+    sendSuccess(res, 'Success', { memory: normalizeItem(memory) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -159,7 +164,7 @@ export const getAlbums = async (req, res) => {
       where: { relationshipId: req.user.relationshipId },
       orderBy: { createdAt: 'desc' }
     });
-    sendSuccess(res, 'Success', { albums });
+    sendSuccess(res, 'Success', { albums: normalizeItems(albums) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -178,7 +183,7 @@ export const createAlbum = async (req, res) => {
       }
     });
     emitMemoryUpdate(req, 'album', 'created', album);
-    sendSuccess(res, 'Album created successfully', { album }, 201);
+    sendSuccess(res, 'Album created successfully', { album: normalizeItem(album) }, 201);
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -225,7 +230,7 @@ export const getLoveLetters = async (req, res) => {
       include: { author: { select: { id: true, name: true, avatar: true } } },
       orderBy: { createdAt: 'desc' }
     });
-    sendSuccess(res, 'Success', { letters });
+    sendSuccess(res, 'Success', { letters: normalizeItems(letters) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -248,7 +253,7 @@ export const createLoveLetter = async (req, res) => {
       include: { author: { select: { id: true, name: true, avatar: true } } }
     });
     emitMemoryUpdate(req, 'loveletter', 'created', letter);
-    sendSuccess(res, 'Love letter saved', { letter }, 201);
+    sendSuccess(res, 'Love letter saved', { letter: normalizeItem(letter) }, 201);
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -278,7 +283,7 @@ export const updateLoveLetter = async (req, res) => {
     });
 
     emitMemoryUpdate(req, 'loveletter', 'updated', letter);
-    sendSuccess(res, 'Success', { letter });
+    sendSuccess(res, 'Success', { letter: normalizeItem(letter) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -311,7 +316,7 @@ export const getMilestones = async (req, res) => {
       where: { relationshipId: req.user.relationshipId },
       orderBy: { date: 'desc' }
     });
-    sendSuccess(res, 'Success', { milestones });
+    sendSuccess(res, 'Success', { milestones: normalizeItems(milestones) });
   } catch (error) {
     sendError(res, error.message, 500);
   }
@@ -330,7 +335,7 @@ export const createMilestone = async (req, res) => {
       }
     });
     emitMemoryUpdate(req, 'milestone', 'created', milestone);
-    sendSuccess(res, 'Milestone added', { milestone }, 201);
+    sendSuccess(res, 'Milestone added', { milestone: normalizeItem(milestone) }, 201);
   } catch (error) {
     sendError(res, error.message, 500);
   }

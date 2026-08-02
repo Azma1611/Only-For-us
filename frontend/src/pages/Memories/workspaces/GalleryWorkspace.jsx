@@ -5,6 +5,15 @@ import { Upload, X, Heart, Image as ImageIcon, Video, Trash2 } from 'lucide-reac
 import Button from '@/components/ui/Button';
 import memoriesService from '@/services/memoriesService';
 import toast from 'react-hot-toast';
+import { API_BASE_URL } from '@/config/constants';
+
+const getMediaSrc = (url) => {
+  if (!url) return 'https://placehold.co/600x400/EEE/31343C?text=No+Image';
+  if (url.startsWith('/uploads')) {
+    return `${API_BASE_URL.replace('/api', '')}${url}`;
+  }
+  return url;
+};
 
 export default function GalleryWorkspace() {
   const { memories, albums, fetchMemories } = useMemoriesStore();
@@ -87,9 +96,9 @@ export default function GalleryWorkspace() {
                 className="relative group rounded-[24px] overflow-hidden bg-[var(--glass-bg)] border border-[var(--glass-border)] break-inside-avoid shadow-[0_8px_32px_rgba(0,0,0,0.1)] backdrop-blur-md"
               >
                 {item.mediaType === 'video' ? (
-                  <video src={item.mediaUrl} className="w-full object-cover" controls preload="metadata" />
+                  <video src={getMediaSrc(item.mediaUrl)} className="w-full object-cover" controls preload="metadata" />
                 ) : (
-                  <img src={item.mediaUrl} alt={item.title} className="w-full object-cover" loading="lazy" />
+                  <img src={getMediaSrc(item.mediaUrl)} alt={item.title} className="w-full object-cover" loading="lazy" />
                 )}
                 
                 {/* Overlay actions */}
@@ -150,7 +159,7 @@ function UploadModal({ onClose, isUploading, setIsUploading, albums }) {
       toast.success('Upload complete');
       onClose();
     } catch (err) {
-      toast.error('Upload failed. Note: Cloudinary keys must be configured.');
+      toast.error('Upload failed. Please check file format.');
     } finally {
       setIsUploading(false);
     }

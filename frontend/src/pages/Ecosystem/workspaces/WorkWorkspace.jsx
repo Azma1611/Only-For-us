@@ -22,8 +22,8 @@ export default function WorkWorkspace() {
           <Briefcase className="w-8 h-8 text-orange-500" />
           <h3 className="font-bold text-[var(--text-primary)]">Projects</h3>
         </div>
-        <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 flex flex-col items-center justify-center space-y-2 hover:border-blue-500 transition-colors">
-          <ListTodo className="w-8 h-8 text-blue-500" />
+        <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 flex flex-col items-center justify-center space-y-2 hover:border-[var(--color-primary)] transition-colors">
+          <ListTodo className="w-8 h-8 text-[var(--color-primary)]" />
           <h3 className="font-bold text-[var(--text-primary)]">Tasks</h3>
         </div>
         <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-6 flex flex-col items-center justify-center space-y-2 hover:border-purple-500 transition-colors">

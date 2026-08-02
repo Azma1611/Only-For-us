@@ -72,7 +72,6 @@ export default function PlannerPage() {
       <aside className="hidden lg:flex w-64 flex-col bg-[var(--bg-secondary)] border-r border-[var(--border-color)] p-4 flex-shrink-0">
         <div className="mb-6 px-2">
           <h2 className="font-display font-black text-lg gradient-text">Planner Hub</h2>
-          <p className="text-[10px] text-[var(--text-tertiary)] font-bold uppercase tracking-wider mt-0.5">Notion & Notion Calendar style</p>
         </div>
         <nav className="flex-1 flex flex-col gap-1.5">
           {tabs.map((tab) => {
@@ -208,8 +207,8 @@ function TasksWorkspace({ tasks, createTask, updateTask, deleteTask, partnerName
   const filteredTasks = tasks.filter(t => t.listName === activeListFilter);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 h-full">
-      <div className="xl:col-span-2 space-y-6">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full">
+      <div className="xl:col-span-7 space-y-6">
         <div className="flex justify-between items-center">
           <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">Shared Todos</h2>
           
@@ -311,7 +310,7 @@ function TasksWorkspace({ tasks, createTask, updateTask, deleteTask, partnerName
       </div>
 
       {/* CREATE TASK PANEL */}
-      <Card hover={false} className="p-4 lg:p-6 border border-[var(--border-color)] h-fit">
+      <Card hover={false} className="xl:col-span-5 p-5 lg:p-7 border border-[var(--border-color)] h-fit">
         <h3 className="font-display font-bold text-base text-[var(--text-primary)] mb-4">Create task</h3>
         <form onSubmit={handleCreateTask} className="space-y-4">
           <Input 

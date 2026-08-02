@@ -359,6 +359,39 @@ export const initSocket = (server) => {
       }
     });
 
+    // Event: music_play
+    socket.on('music_play', (data) => {
+      if (relationshipId) {
+        socket.to(relationshipId).emit('music_play', {
+          ...data,
+          senderName: user.name || 'Partner',
+          senderId: user.id
+        });
+      }
+    });
+
+    // Event: music_control (pause, play, seek, next, prev, repeat, shuffle, volume)
+    socket.on('music_control', (data) => {
+      if (relationshipId) {
+        socket.to(relationshipId).emit('music_control', {
+          ...data,
+          senderName: user.name || 'Partner',
+          senderId: user.id
+        });
+      }
+    });
+
+    // Event: music_sync
+    socket.on('music_sync', (data) => {
+      if (relationshipId) {
+        socket.to(relationshipId).emit('music_sync', {
+          ...data,
+          senderName: user.name || 'Partner',
+          senderId: user.id
+        });
+      }
+    });
+
     // Event: Disconnection handling
     socket.on('disconnect', async () => {
       logger.info(`Socket disconnected: User ${user.name} <${user.email}>`);

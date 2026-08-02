@@ -4,7 +4,9 @@ import {
   Wallet,
   TrendingUp,
   ArrowRightLeft,
-  PiggyBank
+  PiggyBank,
+  Home,
+  HeartHandshake
 } from 'lucide-react';
 import useFinanceStore from '@/store/financeStore';
 import DashboardWorkspace from './workspaces/DashboardWorkspace';
@@ -13,10 +15,10 @@ import BudgetsWorkspace from './workspaces/BudgetsWorkspace';
 import SettlementsWorkspace from './workspaces/SettlementsWorkspace';
 
 const TABS = [
-  { id: 'dashboard', label: 'Overview', icon: Wallet },
+  { id: 'dashboard', label: 'Overview', icon: Home },
   { id: 'transactions', label: 'Transactions', icon: ArrowRightLeft },
   { id: 'budgets', label: 'Budgets & Goals', icon: PiggyBank },
-  { id: 'settlements', label: 'Settlements', icon: TrendingUp },
+  { id: 'settlements', label: 'Shared Wallet', icon: Wallet },
 ];
 
 export default function FinancePage() {

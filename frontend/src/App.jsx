@@ -61,6 +61,7 @@ export default function App() {
               <Route path="/memories" element={<MemoriesPage />} />
               <Route path="/media" element={<MediaPage />} />
               <Route path="/ecosystem" element={<EcosystemPage />} />
+              <Route path="/lifestyle" element={<EcosystemPage />} />
               <Route path="/ai" element={<AIPage />} />
               <Route path="/notifications" element={<NotificationCenter />} />
               <Route path="/settings" element={<PWASettings />} />

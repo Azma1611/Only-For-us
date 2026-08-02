@@ -15,6 +15,7 @@ import useHealthStore from './healthStore';
 import useProductivityStore from './productivityStore';
 import useAchievementStore from './achievementStore';
 import useMediaStore from './mediaStore';
+import useMusicStore from './musicStore';
 
 import useUIStore from './uiStore';
 
@@ -213,6 +214,17 @@ const useSocketStore = create((set, get) => ({
 
     newSocket.on('memory_update', (data) => {
       useMemoriesStore.getState().handleSocketUpdate(data);
+    });
+
+    // Music listeners
+    newSocket.on('music_play', (data) => {
+      useMusicStore.getState().handleSocketEvent('music_play', data);
+    });
+    newSocket.on('music_control', (data) => {
+      useMusicStore.getState().handleSocketEvent('music_control', data);
+    });
+    newSocket.on('music_state_change', (data) => {
+      useMusicStore.getState().handleSocketEvent('music_state_change', data);
     });
 
     // Phase 8 Ecosystem

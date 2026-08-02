@@ -7,6 +7,8 @@ import morgan from 'morgan';
 // import mongoSanitize from 'express-mongo-sanitize';
 import xss from 'xss-clean';
 import hpp from 'hpp';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Middlewares
 import { globalLimiter } from './middlewares/rateLimiter.js';
@@ -19,30 +21,20 @@ import relationshipRoutes from './routes/relationship.routes.js';
 import partnerRoutes from './routes/partner.routes.js';
 import messageRoutes from './routes/message.routes.js';
 import chatRoutes from './routes/chat.routes.js';
-// import goalRoutes from './routes/goals.routes.js';
-// import habitRoutes from './routes/habits.routes.js';
-// import healthRoutes from './routes/health.routes.js';
-// import productivityRoutes from './routes/productivity.routes.js';
-// import achievementRoutes from './routes/achievements.routes.js';
-// import aiRoutes from './routes/ai.routes.js';
-// import calendarRoutes from './routes/calendar.routes.js';
 import taskRoutes from './routes/task.routes.js';
-// import shoppingRoutes from './routes/shopping.routes.js';
-// import travelRoutes from './routes/travel.routes.js';
-// import movieRoutes from './routes/movie.routes.js';
-// import restaurantRoutes from './routes/restaurant.routes.js';
-// import reminderRoutes from './routes/reminders.routes.js';
 import financeRoutes from './routes/finance.routes.js';
-// import journalRoutes from './routes/journal.routes.js';
 import memoryRoutes from './routes/memories.routes.js';
 import notificationRoutes from './routes/notifications.routes.js';
-// import wishlistRoutes from './routes/wishlist.routes.js';
-// import integrationRoutes from './routes/integrations.routes.js';
-// import syncRoutes from './routes/sync.routes.js';
 import mediaRoutes from './routes/media.routes.js';
+import musicRoutes from './routes/music.routes.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
+
+// Serve uploads statically
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Standard middleware setups
 app.use(helmet());
@@ -110,6 +102,7 @@ app.use('/api/notifications', notificationRoutes);
 // app.use('/api/integrations', integrationRoutes);
 // app.use('/api/sync', syncRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/music', musicRoutes);
 
 
 // Catch-all unhandled fallback routes

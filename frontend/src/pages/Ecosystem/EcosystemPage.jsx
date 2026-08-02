@@ -38,7 +38,7 @@ export default function EcosystemPage() {
     <div className="flex flex-col h-full bg-[var(--bg-primary)]">
       {/* Header */}
       <div className="p-6 border-b border-[var(--border-color)]">
-        <h1 className="text-3xl font-black text-[var(--text-primary)]">Ecosystem</h1>
+        <h1 className="text-3xl font-black text-[var(--text-primary)]">Lifestyle</h1>
         <p className="text-[var(--text-secondary)] mt-1">
           Your complete productivity and wellness hub.
         </p>
@@ -58,7 +58,7 @@ export default function EcosystemPage() {
               {activeTab === tab.id && (
                 <motion.div
                   layoutId="ecosystem-tab"
-                  className="absolute inset-0 bg-blue-500 rounded-xl"
+                  className="absolute inset-0 bg-[var(--color-primary)] rounded-xl"
                   initial={false}
                   transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
                 />

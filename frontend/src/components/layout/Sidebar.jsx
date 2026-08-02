@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutDashboard, LogOut, User, MessageCircle, Calendar, ClipboardList, Wallet, BookOpen, Target, Sparkles, Bell, Settings, Image as ImageIcon, Heart } from 'lucide-react';
+import { LayoutDashboard, LogOut, User, MessageCircle, Calendar, ClipboardList, Wallet, BookOpen, Target, Sparkles, Bell, Settings, Image as ImageIcon, Heart, Compass } from 'lucide-react';
 import useUIStore from '@/store/uiStore';
 import useAuthStore from '@/store/authStore';
 import authService from '@/services/authService';
@@ -18,6 +18,7 @@ const iconMap = {
   BookOpen,
   ImageIcon,
   Target,
+  Compass,
   Sparkles,
   Bell,
   Settings,
