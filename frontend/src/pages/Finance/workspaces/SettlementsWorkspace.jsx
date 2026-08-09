@@ -145,14 +145,24 @@ export default function SettlementsWorkspace() {
             </p>
           </div>
 
-          <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-left lg:text-right">
-            <div className="flex items-center lg:justify-end gap-2 text-white font-extrabold text-lg mb-1">
-              <Sparkles className="w-5 h-5 text-amber-300" />
-              We saved ${totalSavings.toLocaleString()} this month ❤️
+          <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-left lg:text-right flex flex-col items-start lg:items-end gap-3.5">
+            <div>
+              <div className="flex items-center lg:justify-end gap-2 text-white font-extrabold text-lg mb-1">
+                <Sparkles className="w-5 h-5 text-amber-300" />
+                We saved ${totalSavings.toLocaleString()} this month ❤️
+              </div>
+              <p className="text-xs text-white/80 font-medium">
+                Great teamwork! You are {savingsProgress}% towards your monthly family savings goal.
+              </p>
             </div>
-            <p className="text-xs text-white/80 font-medium">
-              Great teamwork! You are {savingsProgress}% towards your monthly family savings goal.
-            </p>
+            <Button
+              size="sm"
+              onClick={() => setShowAddModal(true)}
+              className="bg-white text-[var(--color-primary)] hover:bg-white/90 font-bold shadow-lg flex items-center gap-1.5 px-4 py-2"
+            >
+              <Plus className="w-4 h-4" />
+              Add to Wallet / Log Expense
+            </Button>
           </div>
         </div>
       </Card>

@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 
 export default function SharedMusicPlayer({ onClose }) {
   const {
-    playlist, currentSong, isPlaying, progress, volume, repeat, shuffle,
+    playlist, currentSong, isPlaying, progress, volume, repeat, shuffle, isPlayerOpen, setIsPlayerOpen,
     fetchPlaylist, playSong, togglePlay, seekTo, nextSong, prevSong,
     setVolume, toggleRepeat, toggleShuffle, addSpotifySong, uploadAudioFile, deleteSong
   } = useMusicStore();
@@ -116,41 +116,49 @@ export default function SharedMusicPlayer({ onClose }) {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/40 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.25 }}
-        className="w-full max-w-[340px] bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-2xl flex flex-col text-[var(--text-primary)]"
-      >
-        {/* Hidden Audio Player for MP3/WAV/M4A */}
-        <audio
-          ref={audioRef}
-          onTimeUpdate={handleTimeUpdate}
-          onEnded={handleAudioEnded}
-          className="hidden"
-        />
+  const handleCloseModal = () => {
+    if (onClose) onClose();
+    else setIsPlayerOpen(false);
+  };
 
-        {/* Compact Header */}
-        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--card)]">
-          <div className="flex items-center space-x-2">
-            <div className="w-6 h-6 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)]">
-              <Disc className={`w-3.5 h-3.5 ${isPlaying ? 'animate-spin' : ''}`} />
-            </div>
-            <div>
-              <h3 className="font-bold text-xs leading-none">Listen Together</h3>
-              <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Synchronized Music Box</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  return (
+    <>
+      {/* Hidden Audio Player for MP3/WAV/M4A - Always active */}
+      <audio
+        ref={audioRef}
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={handleAudioEnded}
+        className="hidden"
+      />
+
+      <AnimatePresence>
+        {isPlayerOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/40 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              transition={{ duration: 0.25 }}
+              className="w-full max-w-[340px] bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-2xl flex flex-col text-[var(--text-primary)]"
+            >
+              {/* Compact Header */}
+              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--card)]">
+                <div className="flex items-center space-x-2">
+                  <div className="w-6 h-6 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)]">
+                    <Disc className={`w-3.5 h-3.5 ${isPlaying ? 'animate-spin' : ''}`} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-xs leading-none">Listen Together</h3>
+                    <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Synchronized Music Box</p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleCloseModal}
+                  className="p-1.5 rounded-full hover:bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
         {/* Compact Tabs */}
         <div className="flex border-b border-[var(--border)] bg-[var(--background)]">
@@ -450,7 +458,10 @@ export default function SharedMusicPlayer({ onClose }) {
             </div>
           )}
         </div>
-      </motion.div>
-    </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

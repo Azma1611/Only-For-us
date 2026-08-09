@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import MobileNav from './MobileNav';
@@ -18,6 +18,8 @@ import { useEffect } from 'react';
 export default function AppLayout() {
   const { sidebarOpen, searchOpen, toggleSearch } = useUIStore();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const location = useLocation();
+  const isChatPage = location.pathname === '/chat';
   
   const connectSocket = useSocketStore((state) => state.connectSocket);
   const disconnectSocket = useSocketStore((state) => state.disconnectSocket);
@@ -52,7 +54,7 @@ export default function AppLayout() {
         <Topbar />
 
         {/* Page content */}
-        <div className="page-container relative z-10 pb-24 lg:pb-8">
+        <div className={isChatPage ? "w-full h-[calc(100vh-96px)] relative z-10 overflow-hidden px-4 md:px-6 lg:px-8 pb-4 md:pb-6" : "page-container relative z-10 pb-24 lg:pb-8"}>
           <Outlet />
         </div>
       </div>

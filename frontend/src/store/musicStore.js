@@ -3,9 +3,42 @@ import musicService from '@/services/musicService';
 import toast from 'react-hot-toast';
 import useSocketStore from './socketStore';
 
+const DEFAULT_SONGS = [
+  {
+    id: 'default-song-1',
+    _id: 'default-song-1',
+    title: 'Until I Found You',
+    artist: 'Stephen Sanchez • Love Playlist',
+    duration: 178,
+    source: 'spotify',
+    spotifyUrl: 'https://open.spotify.com/track/0yLdNVWF3Srea0n6922Ggg',
+    albumCover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'default-song-2',
+    _id: 'default-song-2',
+    title: 'Perfect',
+    artist: 'Ed Sheeran • Romantic Vibes',
+    duration: 263,
+    source: 'spotify',
+    spotifyUrl: 'https://open.spotify.com/track/0tgVpDi06FyKpA1z0VMD4v',
+    albumCover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=150&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'default-song-3',
+    _id: 'default-song-3',
+    title: 'All of Me',
+    artist: 'John Legend • Love Playlist',
+    duration: 269,
+    source: 'spotify',
+    spotifyUrl: 'https://open.spotify.com/track/3U4isOIWM3VvDubwSI3y7a',
+    albumCover: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=150&auto=format&fit=crop&q=80'
+  }
+];
+
 const useMusicStore = create((set, get) => ({
-  playlist: [],
-  currentSong: null,
+  playlist: DEFAULT_SONGS,
+  currentSong: DEFAULT_SONGS[0],
   isPlaying: false,
   progress: 0,
   volume: 0.8,
@@ -20,15 +53,20 @@ const useMusicStore = create((set, get) => ({
     set({ isLoading: true });
     try {
       const res = await musicService.getSharedSongs();
-      const songs = res.data?.songs || res.songs || [];
+      const fetchedSongs = res.data?.songs || res.songs || [];
+      const songs = fetchedSongs.length > 0 ? fetchedSongs : DEFAULT_SONGS;
       set({
         playlist: songs,
-        currentSong: get().currentSong || (songs.length > 0 ? songs[0] : null),
+        currentSong: get().currentSong || songs[0],
         isLoading: false
       });
     } catch (err) {
       console.error('Failed to fetch shared songs:', err);
-      set({ isLoading: false });
+      set({
+        playlist: DEFAULT_SONGS,
+        currentSong: get().currentSong || DEFAULT_SONGS[0],
+        isLoading: false
+      });
     }
   },
 

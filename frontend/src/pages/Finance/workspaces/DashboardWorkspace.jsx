@@ -167,8 +167,18 @@ export default function DashboardWorkspace() {
               <h3 className="text-3xl font-bold mt-2">${summary.monthly.savings.toLocaleString()}</h3>
               <p className="text-xs text-white/90 font-bold mt-1.5">We saved ${summary.monthly.savings.toLocaleString()} this month ❤️</p>
             </div>
-            <div className="p-3 bg-white/20 rounded-xl">
-              <Wallet className="w-6 h-6 text-white" />
+            <div className="flex flex-col items-end gap-3">
+              <div className="p-3 bg-white/20 rounded-xl">
+                <Wallet className="w-6 h-6 text-white" />
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setShowQuickAdd(true)}
+                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 text-xs font-bold px-3 py-1 flex items-center gap-1 shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add
+              </Button>
             </div>
           </div>
         </Card>
